@@ -21,6 +21,7 @@ interface ProgressGridProps {
     note: string
   ) => void;
   onRemoveRecord: (recordId: string) => void;
+  highlightClass?: string;
 }
 
 const QUICK_NOTES = ['自習', '課題提出', '小テスト', '次回は教科書から', '考査'];
@@ -34,7 +35,7 @@ function plannedHours(hours?: string): number {
   return Number.isFinite(v) && v > 0 ? v : 1;
 }
 
-function matchesPlan(r: SubjectProgressRecord, p: UnitPlanItem): boolean {
+export function matchesPlan(r: SubjectProgressRecord, p: UnitPlanItem): boolean {
   if (r.unit.trim().toLowerCase() === p.unit.trim().toLowerCase()) return true;
   const no = p.lessonNo.trim();
   const rNo = r.lessonNo.trim();
@@ -54,6 +55,7 @@ export function ProgressGrid({
   records,
   onAddRecord,
   onRemoveRecord,
+  highlightClass,
 }: ProgressGridProps) {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [date, setDate] = useState(today());
@@ -146,7 +148,12 @@ export function ProgressGrid({
                 項目
               </th>
               {subject.classes.map((cls) => (
-                <th key={cls} className="px-2 py-1.5 font-semibold min-w-[9rem]">
+                <th
+                  key={cls}
+                  className={`px-2 py-1.5 font-semibold min-w-[9rem] ${
+                    cls === highlightClass ? 'bg-blue-700' : ''
+                  }`}
+                >
                   {cls}
                 </th>
               ))}
@@ -287,6 +294,33 @@ export function ProgressGrid({
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr className="bg-slate-50 dark:bg-slate-800/60 font-semibold text-slate-700 dark:text-slate-200">
+              <th className="sticky left-0 z-10 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-left">
+                進捗
+              </th>
+              {subject.classes.map((cls) => {
+                let planned = 0;
+                let done = 0;
+                for (const plan of unitPlans) {
+                  const t = plannedHours(plan.hours);
+                  planned += t;
+                  done += Math.min(cellMap.get(`${plan.id}::${cls}`)?.length ?? 0, t);
+                }
+                const pct = planned > 0 ? Math.round((done / planned) * 100) : 0;
+                return (
+                  <td key={cls} className="px-2 py-1.5 border-l border-slate-200 dark:border-slate-800">
+                    <span className="tabular-nums">
+                      {done}/{planned}回（{pct}%）
+                    </span>
+                    <div className="mt-1 h-1.5 rounded bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                      <div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          </tfoot>
         </table>
       </div>
     </section>
