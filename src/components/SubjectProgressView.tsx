@@ -8,6 +8,7 @@ import type {
   UnitPlanItem,
 } from '../types/workspace';
 import { ProgressGrid, matchesPlan } from './ProgressGrid';
+import { UnitDetail } from './UnitDetail';
 import { UnitEditor } from './UnitEditor';
 
 interface SubjectProgressViewProps {
@@ -57,10 +58,12 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
 }: SubjectProgressViewProps) {
   const [showClassForm, setShowClassForm] = useState(false);
   const [showUnitEditor, setShowUnitEditor] = useState(false);
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
 
   useEffect(() => {
     setShowClassForm(false);
     setShowUnitEditor(false);
+    setSelectedUnitId(null);
   }, [subject.id]);
 
   useEffect(() => {
@@ -181,7 +184,22 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
         onAddRecord={onAddRecord}
         onRemoveRecord={onRemoveRecord}
         highlightClass={targetClassName}
+        onSelectUnit={setSelectedUnitId}
       />
+
+      {selectedUnitId && subjectUnitPlans.some((u) => u.id === selectedUnitId) && (
+        <UnitDetail
+          key={selectedUnitId}
+          subject={subject}
+          plan={subjectUnitPlans.find((u) => u.id === selectedUnitId)!}
+          records={subjectRecords}
+          onUpdate={onUpdateUnitPlanItem}
+          onRemove={onRemoveUnitPlanItem}
+          onAddRecord={onAddRecord}
+          onRemoveRecord={onRemoveRecord}
+          onClose={() => setSelectedUnitId(null)}
+        />
+      )}
 
       {orphanRecords.length > 0 && (
         <OrphanRecords
