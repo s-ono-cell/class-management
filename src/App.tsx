@@ -59,15 +59,12 @@ function AuthenticatedWorkspace() {
     removeClassFromSubject,
     removeSubject,
     addProgressRecord,
-    updateProgressStatus,
     removeProgressRecord,
     unitPlans,
     addUnitPlanItem,
     updateUnitPlanItem,
     removeUnitPlanItem,
     reorderUnitPlanItems,
-    importUnitPlanPreset,
-    importUnitPlanFromText,
   } = useWorkspaceData();
 
   const toggleSidebar = useCallback(() => {
@@ -277,14 +274,11 @@ function AuthenticatedWorkspace() {
                 onAddClass={addClassToSubject}
                 onRemoveClass={removeClassFromSubject}
                 onAddRecord={addProgressRecord}
-                onUpdateStatus={updateProgressStatus}
                 onRemoveRecord={removeProgressRecord}
                 onAddUnitPlanItem={addUnitPlanItem}
                 onUpdateUnitPlanItem={updateUnitPlanItem}
                 onRemoveUnitPlanItem={removeUnitPlanItem}
                 onReorderUnitPlanItems={reorderUnitPlanItems}
-                onImportUnitPlanPreset={importUnitPlanPreset}
-                onImportUnitPlanFromText={importUnitPlanFromText}
               />
             )}
 
