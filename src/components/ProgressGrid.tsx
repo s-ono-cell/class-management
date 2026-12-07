@@ -22,6 +22,7 @@ interface ProgressGridProps {
   ) => void;
   onRemoveRecord: (recordId: string) => void;
   highlightClass?: string;
+  onSelectUnit?: (planId: string) => void;
 }
 
 const QUICK_NOTES = ['自習', '課題提出', '小テスト', '次回は教科書から', '考査'];
@@ -56,6 +57,7 @@ export function ProgressGrid({
   onAddRecord,
   onRemoveRecord,
   highlightClass,
+  onSelectUnit,
 }: ProgressGridProps) {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [date, setDate] = useState(today());
@@ -167,7 +169,14 @@ export function ProgressGrid({
                 <th className="sticky left-0 z-10 bg-slate-50 dark:bg-slate-900 px-2 py-1.5 text-left font-medium text-slate-700 dark:text-slate-200 min-w-[14rem] max-w-[22rem]">
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-slate-500 dark:text-slate-400 whitespace-nowrap">{plan.lessonNo}</span>
-                    <span className="font-semibold">{plan.unit}</span>
+                    <button
+                      type="button"
+                      onClick={() => onSelectUnit?.(plan.id)}
+                      title="クリックで詳細・編集・書き込み"
+                      className="font-semibold text-left hover:text-blue-600 hover:underline cursor-pointer"
+                    >
+                      {plan.unit}
+                    </button>
                     {plan.hours && (
                       <span className="ml-auto whitespace-nowrap rounded bg-slate-200/70 dark:bg-slate-700 px-1.5 text-[10px] font-normal text-slate-600 dark:text-slate-300">
                         目安 {plan.hours}時間
