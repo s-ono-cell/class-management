@@ -30,10 +30,8 @@ export function UnitEditor({
   onReorder,
   onClose,
 }: UnitEditorProps) {
-  const [newNo, setNewNo] = useState('');
-  const [newTitle, setNewTitle] = useState('');
+  const [newText, setNewText] = useState('');
   const [newHours, setNewHours] = useState('');
-  const [newDesc, setNewDesc] = useState('');
   const [editId, setEditId] = useState<string | null>(null);
   const [eNo, setENo] = useState('');
   const [eTitle, setETitle] = useState('');
@@ -62,14 +60,24 @@ export function UnitEditor({
     setEditId(null);
   };
 
-  const add = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-    onAdd(subjectId, newNo.trim(), newTitle.trim(), newHours.trim(), newDesc.trim());
-    setNewNo('');
-    setNewTitle('');
+  // 1行目=単元番号 / 2行目=単元名 / 3行目以降=単元の内容。空行で区切ると複数単元をまとめて追加
+  const parsed = newText
+    .split(/\n\s*\n/)
+    .map((block) => block.split('\n').map((l) => l.trim()))
+    .filter((lines) => lines.some(Boolean))
+    .map((lines) => {
+      const [first = '', second, ...rest] = lines;
+      if (second === undefined) return { no: '', title: first, desc: '' };
+      return { no: first, title: second, desc: rest.join('\n').trim() };
+    })
+    .filter((u) => u.title);
+
+  const add = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (parsed.length === 0) return;
+    for (const u of parsed) onAdd(subjectId, u.no, u.title, newHours.trim(), u.desc);
+    setNewText('');
     setNewHours('');
-    setNewDesc('');
   };
 
   return (
@@ -81,27 +89,34 @@ export function UnitEditor({
         </button>
       </div>
 
-      <form onSubmit={add} className="flex flex-wrap items-end gap-2 p-3 border-b border-slate-200 dark:border-slate-800">
-        <label className="text-xs text-slate-500">
-          番号
-          <input className={`${inputCls} block w-20`} value={newNo} placeholder="単元1" onChange={(e) => setNewNo(e.target.value)} />
+      <form onSubmit={add} className="space-y-2 p-3 border-b border-slate-200 dark:border-slate-800">
+        <label className="block text-xs text-slate-500">
+          1行目: 単元番号 / 2行目: 単元名 / 3行目以降: 単元の内容（空行で区切ると複数の単元をまとめて追加）
+          <textarea
+            className={`${inputCls} mt-1 block w-full`}
+            rows={4}
+            value={newText}
+            placeholder={'単元1\n情報社会の特徴\n情報の特性、メディアの特徴など'}
+            onChange={(e) => setNewText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
         </label>
-        <label className="text-xs text-slate-500 flex-1 min-w-[12rem]">
-          単元名
-          <input className={`${inputCls} block w-full`} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-        </label>
-        <label className="text-xs text-slate-500">
-          目安時間
-          <input className={`${inputCls} block w-16`} value={newHours} onChange={(e) => setNewHours(e.target.value)} />
-        </label>
-        <label className="text-xs text-slate-500 basis-full">
-          単元の内容
-          <textarea className={`${inputCls} block w-full`} rows={2} value={newDesc} onChange={(e) => setNewDesc(e.target.value)} />
-        </label>
-        <button type="submit" className="inline-flex items-center gap-1 rounded bg-blue-600 px-3 py-1.5 text-xs text-white cursor-pointer">
-          <Plus className="w-3.5 h-3.5" />
-          追加
-        </button>
+        <div className="flex items-center gap-3">
+          <label className="text-xs text-slate-500">
+            目安時間（任意・全単元共通）
+            <input className={`${inputCls} ml-2 w-16`} value={newHours} onChange={(e) => setNewHours(e.target.value)} />
+          </label>
+          <span className="text-xs text-slate-400">{parsed.length > 0 ? `${parsed.length}件を追加` : ''}</span>
+          <button type="submit" disabled={parsed.length === 0} className="ml-auto inline-flex items-center gap-1 rounded bg-blue-600 px-3 py-1.5 text-xs text-white disabled:opacity-40 cursor-pointer">
+            <Plus className="w-3.5 h-3.5" />
+            追加（Ctrl+Enter）
+          </button>
+        </div>
       </form>
 
       <ul className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
