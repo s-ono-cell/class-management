@@ -1140,20 +1140,20 @@ export function useWorkspaceData() {
       subjectId: string,
       lessonNo: string,
       unit: string,
-      hours = '1',
+      hours = '',
       description = ''
     ) => {
       let createdId = '';
       setUnitPlans((prev) => {
         const subjectCount = prev.filter((u) => u.subjectId === subjectId).length;
-        const autoLessonNo = lessonNo.trim() || `第${subjectCount + 1}回`;
+        const autoLessonNo = lessonNo.trim() || `単元${subjectCount + 1}`;
         const newItem: UnitPlanItem = {
           id: crypto.randomUUID(),
           subjectId,
           order: subjectCount + 1,
           lessonNo: autoLessonNo,
           unit: unit.trim(),
-          hours: hours.trim() || '1',
+          hours: hours.trim(),
           description: description.trim(),
           createdAt: Date.now(),
         };

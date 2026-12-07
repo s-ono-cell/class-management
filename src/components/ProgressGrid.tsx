@@ -83,10 +83,9 @@ export function ProgressGrid({
 
   const submit = (plan: UnitPlanItem, cls: string) => {
     const existing = cellMap.get(`${plan.id}::${cls}`) ?? [];
-    const total = plannedHours(plan.hours);
     const nextHour = existing.length + 1;
-    const lessonNo = `${plan.lessonNo.trim()} (${nextHour}/${total}時間目)`.trim();
-    const status: ProgressStatus = nextHour >= total ? '単元完了' : '進行中';
+    const lessonNo = `${plan.lessonNo.trim()} (${nextHour}回目)`.trim();
+    const status: ProgressStatus = '進行中';
     onAddRecord(subject.id, date, cls, lessonNo, plan.unit, status, note.trim());
     setEditingKey(null);
     setNote('');
@@ -165,26 +164,31 @@ export function ProgressGrid({
                 key={plan.id}
                 className="border-b border-slate-200 dark:border-slate-800 align-top"
               >
-                <th className="sticky left-0 z-10 bg-slate-50 dark:bg-slate-900 px-2 py-1.5 text-left font-medium text-slate-700 dark:text-slate-200">
-                  <span className="text-slate-400 tabular-nums mr-1">{plan.lessonNo}</span>
-                  {plan.unit}
+                <th className="sticky left-0 z-10 bg-slate-50 dark:bg-slate-900 px-2 py-1.5 text-left font-medium text-slate-700 dark:text-slate-200 min-w-[14rem] max-w-[22rem]">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-slate-500 dark:text-slate-400 whitespace-nowrap">{plan.lessonNo}</span>
+                    <span className="font-semibold">{plan.unit}</span>
+                    {plan.hours && (
+                      <span className="ml-auto whitespace-nowrap rounded bg-slate-200/70 dark:bg-slate-700 px-1.5 text-[10px] font-normal text-slate-600 dark:text-slate-300">
+                        目安 {plan.hours}時間
+                      </span>
+                    )}
+                  </div>
+                  {plan.description && (
+                    <div className="mt-0.5 text-[10px] font-normal leading-snug text-slate-400 dark:text-slate-500 whitespace-pre-wrap">
+                      {plan.description}
+                    </div>
+                  )}
                 </th>
                 {subject.classes.map((cls) => {
                   const key = `${plan.id}::${cls}`;
                   const list = cellMap.get(key) ?? [];
-                  const total = plannedHours(plan.hours);
-                  const done = list.length >= total;
-                  const rowMax = Math.max(
-                    ...subject.classes.map((c) => cellMap.get(`${plan.id}::${c}`)?.length ?? 0)
-                  );
-                  const behind = rowMax > 0 ? rowMax - list.length : 0;
+
                   return (
                     <td
                       key={key}
                       className={`px-1.5 py-1 border-l border-slate-200 dark:border-slate-800 ${
-                        done
-                          ? 'bg-emerald-50/70 dark:bg-emerald-950/20'
-                          : list.length > 0
+                        list.length > 0
                           ? 'bg-sky-50/70 dark:bg-sky-950/20'
                           : ''
                       }`}
@@ -218,11 +222,6 @@ export function ProgressGrid({
                         </div>
                       ))}
 
-                      {behind > 0 && editingKey !== key && (
-                        <div className="text-[10px] text-amber-700 dark:text-amber-400">
-                          ▼ 他クラスより{behind}回遅れ
-                        </div>
-                      )}
 
                       {editingKey === key ? (
                         <div className="mt-1 space-y-1">
@@ -303,15 +302,14 @@ export function ProgressGrid({
                 let planned = 0;
                 let done = 0;
                 for (const plan of unitPlans) {
-                  const t = plannedHours(plan.hours);
-                  planned += t;
-                  done += Math.min(cellMap.get(`${plan.id}::${cls}`)?.length ?? 0, t);
+                  planned += plan.hours ? plannedHours(plan.hours) : 0;
+                  done += cellMap.get(`${plan.id}::${cls}`)?.length ?? 0;
                 }
-                const pct = planned > 0 ? Math.round((done / planned) * 100) : 0;
+                const pct = planned > 0 ? Math.min(100, Math.round((done / planned) * 100)) : 0;
                 return (
                   <td key={cls} className="px-2 py-1.5 border-l border-slate-200 dark:border-slate-800">
                     <span className="tabular-nums">
-                      {done}/{planned}回（{pct}%）
+                      実施{done}回 / 目安{planned}時間
                     </span>
                     <div className="mt-1 h-1.5 rounded bg-slate-200 dark:bg-slate-700 overflow-hidden">
                       <div className="h-full bg-emerald-500" style={{ width: `${pct}%` }} />
