@@ -34,14 +34,11 @@ import {
 } from '../lib/firestoreValidation';
 import {
   DEFAULT_BELL_SCHEDULES,
-  GENERAL_UNIT_PLAN_PRESET,
-  INFO_UNIT_PLAN_PRESET,
   SAMPLE_GENERAL_SETTINGS,
   SAMPLE_MEMO,
   SAMPLE_PROGRESS_RECORDS,
   SAMPLE_SUBJECTS,
   SAMPLE_TODOS,
-  SOUGOU_UNIT_PLAN_PRESET,
 } from '../lib/sampleData';
 import type {
   BellSchedule,
@@ -108,6 +105,9 @@ export function useWorkspaceData() {
   const [todos, setTodos] = useState<OrderedTodoItem[]>([]);
   const [subjects, setSubjects] = useState<OrderedSubjectConfig[]>([]);
   const [progressRecords, setProgressRecords] = useState<SubjectProgressRecord[]>([]);
+  const [unitPlans, setUnitPlans] = useState<UnitPlanItem[]>([]);
+  const unitPlansRef = useRef<UnitPlanItem[]>([]);
+  unitPlansRef.current = unitPlans;
   const [isMigratingOrSeeding, setIsMigratingOrSeeding] = useState(false);
   const [hasLocalBackupData] = useState<boolean>(() => hasLocalBackup());
 
@@ -169,6 +169,7 @@ export function useWorkspaceData() {
       setTodos([]);
       setSubjects([]);
       setProgressRecords([]);
+      setUnitPlans([]);
       return;
     }
 
@@ -340,6 +341,64 @@ export function useWorkspaceData() {
           setProgressRecords(list);
         },
         (err) => handleFirestoreError(err, OperationType.LIST, progPath)
+      )
+    );
+
+    const planPath = `users/${uid}/unitPlans`;
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, planPath), where('ownerId', '==', uid), limit(500)),
+        (snap) => {
+          const list: UnitPlanItem[] = snap.docs
+            .map((d) => {
+              const data = d.data({ serverTimestamps: 'estimate' });
+              return normalizeUnitPlanItem({
+                id: d.id,
+                subjectId: data.subjectId,
+                order: data.order,
+                lessonNo: data.lessonNo,
+                unit: data.unit,
+                hours: data.hours ?? '',
+                description: data.description ?? '',
+                createdAt: toMillis(data.createdAt),
+              });
+            })
+            .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+          setUnitPlans(list);
+
+          // 初回のみ: ブラウザ内（localStorage）に残っている旧データを Firestore へ移行
+          const flagKey = `infodesk_unit_plans_migrated_${uid}`;
+          try {
+            if (snap.empty && !localStorage.getItem(flagKey)) {
+              localStorage.setItem(flagKey, '1');
+              const raw = localStorage.getItem('infodesk_unit_plans_v1');
+              const parsed = raw ? JSON.parse(raw) : [];
+              if (Array.isArray(parsed)) {
+                parsed.forEach((x, idx) => {
+                  const item = normalizeUnitPlanItem(x as Partial<UnitPlanItem>);
+                  if (!item.subjectId || !item.unit.trim()) return;
+                  const id = sanitizeId(item.id);
+                  void setDoc(doc(db, 'users', uid, 'unitPlans', id), {
+                    ownerId: uid,
+                    subjectId: sanitizeId(item.subjectId),
+                    order: idx + 1,
+                    lessonNo: sanitizeBoundedString(item.lessonNo, LIMITS.LESSON_NO_MAX),
+                    unit: sanitizeBoundedString(item.unit, LIMITS.UNIT_MAX),
+                    hours: sanitizeBoundedString(item.hours ?? '', LIMITS.HOURS_MAX),
+                    description: sanitizeBoundedString(item.description ?? '', LIMITS.DESCRIPTION_MAX),
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  }).catch((err) => console.warn('unit plan migration skipped', id, err));
+                });
+              }
+            } else if (!snap.empty) {
+              localStorage.setItem(flagKey, '1');
+            }
+          } catch {
+            // ignore localStorage errors
+          }
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, planPath)
       )
     );
 
@@ -1112,29 +1171,6 @@ export function useWorkspaceData() {
     [uid]
   );
 
-  const [unitPlans, setUnitPlans] = useState<UnitPlanItem[]>(() => {
-    try {
-      const raw = localStorage.getItem('infodesk_unit_plans_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          return parsed.map((x) => normalizeUnitPlanItem(x));
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return [];
-  });
-
-  const saveUnitPlansToStorage = (items: UnitPlanItem[]) => {
-    try {
-      localStorage.setItem('infodesk_unit_plans_v1', JSON.stringify(items));
-    } catch {
-      // ignore
-    }
-  };
-
   const addUnitPlanItem = useCallback(
     (
       subjectId: string,
@@ -1143,134 +1179,81 @@ export function useWorkspaceData() {
       hours = '',
       description = ''
     ) => {
-      let createdId = '';
-      setUnitPlans((prev) => {
-        const subjectCount = prev.filter((u) => u.subjectId === subjectId).length;
-        const autoLessonNo = lessonNo.trim() || `単元${subjectCount + 1}`;
-        const newItem: UnitPlanItem = {
-          id: crypto.randomUUID(),
-          subjectId,
-          order: subjectCount + 1,
-          lessonNo: autoLessonNo,
-          unit: unit.trim(),
-          hours: hours.trim(),
-          description: description.trim(),
-          createdAt: Date.now(),
-        };
-        createdId = newItem.id;
-        const next = [...prev, newItem];
-        saveUnitPlansToStorage(next);
-        return next;
-      });
-      return createdId;
+      if (!uid) return;
+      const cleanUnit = sanitizeBoundedString(unit, LIMITS.UNIT_MAX);
+      if (!subjectId || !cleanUnit) return;
+      const subjectCount = unitPlansRef.current.filter((u) => u.subjectId === subjectId).length;
+      const id = crypto.randomUUID();
+      const path = `users/${uid}/unitPlans/${id}`;
+      void setDoc(doc(db, 'users', uid, 'unitPlans', id), {
+        ownerId: uid,
+        subjectId: sanitizeId(subjectId),
+        order: subjectCount + 1,
+        lessonNo:
+          sanitizeBoundedString(lessonNo, LIMITS.LESSON_NO_MAX) || `単元${subjectCount + 1}`,
+        unit: cleanUnit,
+        hours: sanitizeBoundedString(hours, LIMITS.HOURS_MAX),
+        description: sanitizeBoundedString(description, LIMITS.DESCRIPTION_MAX),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
     },
-    []
+    [uid]
   );
 
   const updateUnitPlanItem = useCallback(
     (id: string, updates: Partial<UnitPlanItem>) => {
-      setUnitPlans((prev) => {
-        const next = prev.map((item) =>
-          item.id === id ? { ...item, ...updates } : item
-        );
-        saveUnitPlansToStorage(next);
-        return next;
-      });
-    },
-    []
-  );
-
-  const removeUnitPlanItem = useCallback((id: string) => {
-    setUnitPlans((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      saveUnitPlansToStorage(next);
-      return next;
-    });
-  }, []);
-
-  const reorderUnitPlanItems = useCallback((subjectId: string, orderedIds: string[]) => {
-    setUnitPlans((prev) => {
-      const others = prev.filter((u) => u.subjectId !== subjectId);
-      const targetMap = new Map(
-        prev.filter((u) => u.subjectId === subjectId).map((u) => [u.id, u])
+      if (!uid) return;
+      const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (updates.lessonNo !== undefined)
+        payload.lessonNo = sanitizeBoundedString(updates.lessonNo, LIMITS.LESSON_NO_MAX);
+      if (updates.unit !== undefined) {
+        const u = sanitizeBoundedString(updates.unit, LIMITS.UNIT_MAX);
+        if (!u) return;
+        payload.unit = u;
+      }
+      if (updates.hours !== undefined)
+        payload.hours = sanitizeBoundedString(updates.hours, LIMITS.HOURS_MAX);
+      if (updates.description !== undefined)
+        payload.description = sanitizeBoundedString(updates.description, LIMITS.DESCRIPTION_MAX);
+      const path = `users/${uid}/unitPlans/${id}`;
+      void updateDoc(doc(db, 'users', uid, 'unitPlans', id), payload).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, path)
       );
-      const reordered: UnitPlanItem[] = [];
-      orderedIds.forEach((id, idx) => {
-        const item = targetMap.get(id);
-        if (item) {
-          reordered.push({ ...item, order: idx + 1 });
-        }
-      });
-      const next = [...others, ...reordered];
-      saveUnitPlansToStorage(next);
-      return next;
-    });
-  }, []);
-
-  const importUnitPlanPreset = useCallback(
-    (subjectId: string, presetType: 'info' | 'sougou' | 'general') => {
-      const source =
-        presetType === 'info'
-          ? INFO_UNIT_PLAN_PRESET
-          : presetType === 'sougou'
-          ? SOUGOU_UNIT_PLAN_PRESET
-          : GENERAL_UNIT_PLAN_PRESET;
-
-      const createdItems: UnitPlanItem[] = source.map((p, idx) => ({
-        id: crypto.randomUUID(),
-        subjectId,
-        order: idx + 1,
-        lessonNo: p.lessonNo,
-        unit: p.unit,
-        hours: p.hours,
-        description: p.description,
-        createdAt: Date.now() + idx,
-      }));
-
-      setUnitPlans((prev) => {
-        const filtered = prev.filter((u) => u.subjectId !== subjectId);
-        const next = [...filtered, ...createdItems];
-        saveUnitPlansToStorage(next);
-        return next;
-      });
     },
-    []
+    [uid]
   );
 
-  const importUnitPlanFromText = useCallback(
-    (subjectId: string, rawText: string) => {
-      const lines = rawText
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
-      if (lines.length === 0) return;
-
-      const createdItems: UnitPlanItem[] = lines.map((line, idx) => {
-        const match = line.match(/^(?:第?(\d+)[回\.\:\s]+)?(.+?)(?:\s*[\(（](.+?)[\)）])?$/);
-        const lessonNum = match?.[1] ? `第${match[1]}回` : `第${idx + 1}回`;
-        const unitTitle = match?.[2]?.trim() || line;
-        const hoursOrDesc = match?.[3]?.trim() || '';
-
-        return {
-          id: crypto.randomUUID(),
-          subjectId,
-          order: idx + 1,
-          lessonNo: lessonNum,
-          unit: unitTitle,
-          hours: '1',
-          description: hoursOrDesc,
-          createdAt: Date.now() + idx,
-        };
-      });
-
-      setUnitPlans((prev) => {
-        const filtered = prev.filter((u) => u.subjectId !== subjectId);
-        const next = [...filtered, ...createdItems];
-        saveUnitPlansToStorage(next);
-        return next;
-      });
+  const removeUnitPlanItem = useCallback(
+    (id: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/unitPlans/${id}`;
+      void deleteDoc(doc(db, 'users', uid, 'unitPlans', id)).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, path)
+      );
     },
-    []
+    [uid]
+  );
+
+  const reorderUnitPlanItems = useCallback(
+    (subjectId: string, orderedIds: string[]) => {
+      if (!uid) return;
+      const valid = new Set(
+        unitPlansRef.current.filter((u) => u.subjectId === subjectId).map((u) => u.id)
+      );
+      const batch = writeBatch(db);
+      orderedIds.forEach((id, idx) => {
+        if (!valid.has(id)) return;
+        batch.update(doc(db, 'users', uid, 'unitPlans', id), {
+          order: idx + 1,
+          updatedAt: serverTimestamp(),
+        });
+      });
+      void batch.commit().catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/unitPlans`)
+      );
+    },
+    [uid]
   );
 
   return {
@@ -1319,7 +1302,5 @@ export function useWorkspaceData() {
     updateUnitPlanItem,
     removeUnitPlanItem,
     reorderUnitPlanItems,
-    importUnitPlanPreset,
-    importUnitPlanFromText,
   };
 }
