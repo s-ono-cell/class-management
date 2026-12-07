@@ -26,6 +26,8 @@ export const LIMITS = {
   LESSON_NO_MAX: 40,
   UNIT_MAX: 150,
   NOTE_MAX: 2000,
+  HOURS_MAX: 30,
+  DESCRIPTION_MAX: 1000,
   ICON_MAX: 40,
 } as const;
 
