@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>正拳突きタイマー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Zen Maru Gothic', sans-serif;
+      user-select: none;
+    }
+    .font-digital {
+      font-family: 'Orbitron', monospace;
+    }
+    .digital-glow {
+      text-shadow: 0 0 20px rgba(6, 182, 212, 0.6), 0 0 40px rgba(6, 182, 212, 0.3);
+    }
+    .btn-press {
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    .btn-press:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center justify-start p-2 sm:p-4 overflow-x-hidden">
+
+  <!-- TOP HEADER -->
+  <header class="w-full max-w-md flex justify-between items-center bg-slate-900/80 p-3 rounded-2xl border border-slate-800 shadow-lg mb-2">
+    <div class="flex items-center gap-2">
+      <span class="text-2xl">🥋</span>
+      <div>
+        <h1 class="text-base font-black text-amber-400 leading-tight">正拳突きタイマー</h1>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button id="soundToggleBtn" onclick="toggleSound()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 btn-press">
+        🔊 効果音: ON
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN TIMER DISPLAY CONTAINER -->
+  <main class="w-full max-w-md bg-slate-900/90 rounded-3xl border border-slate-800 p-4 sm:p-5 shadow-2xl flex flex-col items-center relative my-2">
+    
+    <!-- Status Badge -->
+    <div class="flex items-center gap-2 mb-1">
+      <span id="statusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40">
+        準備中（押忍！）
+      </span>
+    </div>
+
+    <!-- DIGITAL TIMER DISPLAY -->
+    <div id="digitalClock" class="font-digital text-5xl sm:text-6xl md:text-7xl font-black tracking-widest text-cyan-400 digital-glow my-2 transition-colors duration-300">
+      00:20
+    </div>
+
+    <!-- Time Adjustment Control Grid (+10s, +1m, etc) -->
+    <div class="grid grid-cols-4 gap-2 w-full max-w-md my-2">
+      <button onclick="adjustTime(60)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-sm font-bold border border-slate-700 btn-press">+1分</button>
+      <button onclick="adjustTime(10)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-sm font-bold border border-slate-700 btn-press">+10秒</button>
+      <button onclick="adjustTime(-10)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 text-sm font-bold border border-slate-700 btn-press">-10秒</button>
+      <button onclick="adjustTime(-60)" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-300 text-sm font-bold border border-slate-700 btn-press">-1分</button>
+    </div>
+
+    <!-- Preset Quick Shortcuts -->
+    <div class="flex flex-wrap justify-center gap-1.5 sm:gap-2 mt-1 mb-3 text-xs">
+      <span class="text-slate-400 self-center font-bold mr-1 hidden sm:inline">プリセット:</span>
+      <button onclick="setPreset(30)" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-700 btn-press">30秒</button>
+      <button onclick="setPreset(60)" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-700 btn-press">1分</button>
+      <button onclick="setPreset(180)" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-700 btn-press">3分</button>
+      <button onclick="setPreset(300)" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-700 btn-press">5分</button>
+      <button onclick="setPreset(600)" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-700 btn-press">10分</button>
+    </div>
+
+    <!-- Main Action Buttons (Start / Pause / Reset) -->
+    <div class="flex gap-2 sm:gap-3 w-full max-w-md mt-1">
+      <button onclick="toggleStart()" id="startBtn" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-black text-base sm:text-lg shadow-lg shadow-emerald-900/30 flex items-center justify-center gap-1.5 btn-press">
+        <svg id="startIcon" class="w-5 h-5 fill-current" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path>
+        </svg>
+        <span id="startBtnText">修練開始 (スタート)</span>
+      </button>
+
+      <button onclick="resetTimer()" class="px-3 sm:px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold border border-slate-700 flex items-center justify-center btn-press" title="リセット">
+        <svg class="w-5 h-5 fill-current" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.609-1.276z" clip-rule="evenodd"></path>
+        </svg>
+      </button>
+      
+      <button onclick="testPunch()" class="px-2.5 sm:px-3 py-3 rounded-2xl bg-amber-600/30 hover:bg-amber-600/50 text-amber-300 font-bold border border-amber-500/40 text-xs btn-press" title="試し割り動作">
+        💥 試し割り
+      </button>
+    </div>
+  </main>
+
+  <!-- ANIMATION CANVAS STAGE -->
+  <footer class="w-full max-w-md bg-slate-900/60 rounded-3xl border border-slate-800/80 p-2 relative overflow-hidden mt-2">
+    <div class="h-48 sm:h-52 w-full relative">
+      <canvas id="stageCanvas" class="w-full h-full block rounded-2xl"></canvas>
+      <div id="stageOverlayText" class="absolute bottom-2 left-0 right-0 text-center text-xs font-bold text-slate-400 bg-slate-950/60 py-1 backdrop-blur-sm pointer-events-none">
+        タイマー終了時に渾身の昇竜拳を発動！
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /* ===================================================================
+       TIMER STATE & LOGIC
+       =================================================================== */
+    let totalSeconds = 20;     // Initial 20 secs
+    let remainingSeconds = 20;
+    let timerInterval = null;
+    let isRunning = false;
+    let soundEnabled = true;
+
+    // Elements
+    const digitalClock = document.getElementById('digitalClock');
+    const startBtnText = document.getElementById('startBtnText');
+    const startIcon = document.getElementById('startIcon');
+    const statusBadge = document.getElementById('statusBadge');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+    /* ===================================================================
+       WEB AUDIO API SOUND EFFECTS
+       =================================================================== */
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.innerText = soundEnabled ? '🔊 効果音: ON' : '🔇 効果音: OFF';
+    }
+
+    // Play Shatter Sound & Completion Alarm Synthesized on the Fly
+    function playShatterSound() {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      try {
+        const now = audioCtx.currentTime;
+
+        // 1. Arcade Hit Stop & Heavy Impact (格ゲー特有の打撃重低音)
+        const osc = audioCtx.createOscillator();
+        const oscGain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(30, now + 0.6);
+        oscGain.gain.setValueAtTime(0.7, now);
+        oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+        osc.connect(oscGain);
+        oscGain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.6);
+
+        // 2. Shatter Burst Noise
+        const bufferSize = audioCtx.sampleRate * 1.0;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1100, now);
+        filter.Q.setValueAtTime(0.9, now);
+
+        const noiseGain = audioCtx.createGain();
+        noiseGain.gain.setValueAtTime(0.65, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(audioCtx.destination);
+
+        noise.start(now);
+        noise.stop(now + 1.0);
+
+        // 3. Completion Alarm: "Pipipi, Pipipi, Pipipi"
+        // Starts shortly after impact (~0.7s delay)
+        const alarmStartTime = now + 0.7;
+        const beepDuration = 0.12; // 120ms (音を長めにしてタイマーらしく)
+        const gapWithinGroup = 0.10; // 100ms (音と音の間隔を広げる)
+        const gapBetweenGroups = 0.40; // 400ms (セット間の間隔をゆったりに)
+
+        const playBeep = (startTime) => {
+          const beepOsc = audioCtx.createOscillator();
+          const beepGain = audioCtx.createGain();
+          beepOsc.type = 'square';
+          beepOsc.frequency.setValueAtTime(2093, startTime); // High C7 pitch
+
+          beepGain.gain.setValueAtTime(0.35, startTime);
+          beepGain.gain.exponentialRampToValueAtTime(0.01, startTime + beepDuration);
+
+          beepOsc.connect(beepGain);
+          beepGain.connect(audioCtx.destination);
+
+          beepOsc.start(startTime);
+          beepOsc.stop(startTime + beepDuration);
+        };
+
+        // Trigger 3 sets of 3 beeps
+        for (let group = 0; group < 3; group++) {
+          const groupOffset = alarmStartTime + group * (3 * beepDuration + 2 * gapWithinGroup + gapBetweenGroups);
+          for (let i = 0; i < 3; i++) {
+            const beepTime = groupOffset + i * (beepDuration + gapWithinGroup);
+            playBeep(beepTime);
+          }
+        }
+
+      } catch (e) {
+        console.error("Audio synth error:", e);
+      }
+    }
+
+    /* ===================================================================
+       TIMER CONTROLS & UPDATES
+       =================================================================== */
+    function updateDisplay() {
+      const m = Math.floor(remainingSeconds / 60);
+      const s = remainingSeconds % 60;
+      const formatted = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      digitalClock.innerText = formatted;
+    }
+
+    function adjustTime(sec) {
+      initAudio();
+      remainingSeconds = Math.max(0, remainingSeconds + sec);
+      if (!isRunning) {
+        totalSeconds = remainingSeconds;
+      }
+      updateDisplay();
+    }
+
+    function setPreset(sec) {
+      initAudio();
+      if (isRunning) toggleStart(); // Pause if running
+      totalSeconds = sec;
+      remainingSeconds = sec;
+      resetAnimationState();
+      updateDisplay();
+    }
+
+    function toggleStart() {
+      initAudio();
+      if (remainingSeconds <= 0 && !isRunning) {
+        remainingSeconds = totalSeconds > 0 ? totalSeconds : 20;
+      }
+
+      isRunning = !isRunning;
+
+      if (isRunning) {
+        startBtnText.innerText = '一時停止';
+        startIcon.innerHTML = `<path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>`;
+        statusBadge.innerText = '修行集中中！';
+        statusBadge.className = 'px-3 py-1 rounded-full text-xs md:text-sm font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+        
+        // Initial punch on start
+        triggerSecPunch();
+        
+        timerInterval = setInterval(() => {
+          if (remainingSeconds > 0) {
+            remainingSeconds--;
+            updateDisplay();
+
+            if (remainingSeconds > 0) {
+              // Trigger SILENT 1-second interval punch animation
+              triggerSecPunch();
+            } else if (remainingSeconds === 0) {
+              finishCountdown();
+            }
+          }
+        }, 1000);
+      } else {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        startBtnText.innerText = '再開する';
+        startIcon.innerHTML = `<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>`;
+        statusBadge.innerText = '一時中断';
+        statusBadge.className = 'px-3 py-1 rounded-full text-xs md:text-sm font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40';
+      }
+    }
+
+    function resetTimer() {
+      initAudio();
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = null;
+      isRunning = false;
+      remainingSeconds = totalSeconds;
+      startBtnText.innerText = '修練開始 (スタート)';
+      startIcon.innerHTML = `<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>`;
+      statusBadge.innerText = '準備中（押忍！）';
+      statusBadge.className = 'px-3 py-1 rounded-full text-xs md:text-sm font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40';
+      
+      resetAnimationState();
+      updateDisplay();
+    }
+
+    function finishCountdown() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = null;
+      isRunning = false;
+      startBtnText.innerText = 'もう一度行う';
+      startIcon.innerHTML = `<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path>`;
+      statusBadge.innerText = '修練完了！';
+      statusBadge.className = 'px-3 py-1 rounded-full text-xs md:text-sm font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/40';
+
+      triggerPunchAnimation();
+    }
+
+    /* ===================================================================
+       CANVAS ANIMATION ENGINE (Karateka + Physics Shatter)
+       =================================================================== */
+    const canvas = document.getElementById('stageCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let animState = 'idle'; // 'idle', 'punching', 'shattered'
+    let punchProgress = 0; // 0 to 1 for final shattered punch
+    let secPunchProgress = 0; // 0 to 1 for 1-second interval punch
+    const targetType = 'rock'; // Dedicated rock target
+    let particles = [];
+    let kiAuraFrame = 0;
+
+    function resizeCanvas() {
+      if (!canvas || !canvas.parentElement) return;
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight || 200;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function resetAnimationState() {
+      animState = 'idle';
+      punchProgress = 0;
+      secPunchProgress = 0;
+      particles = [];
+      document.getElementById('stageOverlayText').innerText = "タイマー終了時に渾身の昇竜拳を発動！";
+    }
+
+    function triggerSecPunch() {
+      secPunchProgress = 1.0; // Trigger quick 1-sec punch action
+    }
+
+    function testPunch() {
+      initAudio();
+      triggerPunchAnimation();
+    }
+
+    function triggerPunchAnimation() {
+      animState = 'punching';
+      punchProgress = 0;
+      document.getElementById('stageOverlayText').innerText = "昇竜拳で岩を粉砕！";
+
+      // Play Shatter sound & alarm beeps ONLY on final break!
+      playShatterSound();
+      
+      // Create rock fragments exploding upwards
+      createParticles();
+    }
+
+    function createParticles() {
+      particles = [];
+      const count = 35;
+      
+      const particleColors = ['#64748b', '#475569', '#334155', '#94a3b8', '#cbd5e1'];
+      const targetX = Math.max(canvas.width * 0.5 + 35, 180);
+
+      // Uppercut drives fragments diagonally UP into the air
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: targetX + (Math.random() - 0.5) * 20,
+          y: canvas.height * 0.55,
+          vx: (Math.random() - 0.2) * 12 + 2,
+          vy: -(Math.random() * 14 + 6), // Launch high upwards!
+          size: Math.random() * 11 + 5,
+          color: particleColors[Math.floor(Math.random() * particleColors.length)],
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.35
+        });
+      }
+    }
+
+    function updateAndDrawParticles(groundY) {
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.55; // Gravity
+        p.rotation += p.vRot;
+
+        // Floor collision & bounce friction
+        if (p.y + p.size > groundY) {
+          p.y = groundY - p.size;
+          p.vy = -p.vy * 0.28;
+          p.vx *= 0.75;
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.restore();
+      }
+    }
+
+    function drawStage() {
+      kiAuraFrame += 0.05;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const groundY = canvas.height * 0.78;
+      // 幅が狭くなっても画面の中央付近にキャラクターと岩を配置
+      const targetX = Math.max(canvas.width * 0.5 + 35, 180);
+      const karatekaX = targetX - 65; // 岩のすぐ手前に配置
+
+      // Draw Dojo Wooden Floor
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, groundY, canvas.width, 3);
+
+      // Animate Shatter Uppercut
+      if (animState === 'punching') {
+        punchProgress += 0.028; // Smooth, cinematic leap
+        if (punchProgress >= 1.0) {
+          animState = 'shattered';
+        }
+      }
+
+      // Draw Target (breaks right as the uppercut strikes up)
+      if (animState !== 'shattered') {
+        const hitVal = (animState === 'punching' && punchProgress > 0.25) ? 1.0 : 0;
+        drawTarget(targetX, groundY, targetType, hitVal);
+      }
+
+      // Draw Karateka Character (with Shoryuken jump & flame trail)
+      drawKarateka(karatekaX, groundY, animState, punchProgress);
+
+      // Decay 1-second interval punch progress
+      if (secPunchProgress > 0) {
+        secPunchProgress = Math.max(0, secPunchProgress - 0.1);
+      }
+
+      // Draw Flying Broken Fragments if punching or shattered
+      if (animState === 'punching' || animState === 'shattered') {
+        updateAndDrawParticles(groundY);
+      }
+
+      requestAnimationFrame(drawStage);
+    }
+
+    function drawTarget(x, groundY, type, hitProgress) {
+      ctx.save();
+      ctx.translate(x, groundY);
+
+      // Stand/Pedestal
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-25, -15, 50, 15);
+
+      const shake = hitProgress > 0 ? (Math.random() - 0.5) * 8 : 0;
+      ctx.translate(shake, 0);
+
+      if (type === 'rock') {
+        ctx.fillStyle = '#64748b';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-20, -15);
+        ctx.lineTo(-28, -50);
+        ctx.lineTo(0, -85);
+        ctx.lineTo(25, -55);
+        ctx.lineTo(22, -15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        if (hitProgress > 0.1) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -85);
+          ctx.lineTo(-5, -50);
+          ctx.lineTo(5, -20);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawKarateka(x, groundY, state, progress) {
+      ctx.save();
+
+      // Shoryuken jump height & crouching dynamics
+      let jumpY = 0;
+      let isLeaping = false;
+
+      if (state === 'punching') {
+        if (progress < 0.22) {
+          // 1. しゃがみ込み（溜め）
+          jumpY = (progress / 0.22) * 10;
+        } else if (progress >= 0.22 && progress <= 0.85) {
+          // 2. 昇竜拳！豪快なジャンプ飛翔（弧を描いて上昇）
+          isLeaping = true;
+          const jumpPhase = (progress - 0.22) / 0.63; // 0 to 1
+          jumpY = -Math.sin(jumpPhase * Math.PI) * 75; // 最大75px天高く飛び上がる
+        } else {
+          // 3. 着地
+          jumpY = 0;
+        }
+      }
+
+      ctx.translate(x, groundY + jumpY);
+
+      // Head
+      const headY = -95;
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, headY, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Red Headband (Hachimaki trailing in the wind)
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-15, headY - 8, 30, 6);
+      ctx.beginPath();
+      ctx.moveTo(-14, headY - 5);
+      const tailFlap = isLeaping ? 8 : Math.sin(kiAuraFrame * 5) * 4;
+      ctx.lineTo(-26 - tailFlap, headY + (isLeaping ? 12 : -2));
+      ctx.lineTo(-24, headY + (isLeaping ? 18 : 5));
+      ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(4, headY - 3, 5, 2);
+
+      // Karate Gi Body
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+
+      // Torso
+      ctx.beginPath();
+      ctx.moveTo(-18, headY + 12);
+      ctx.lineTo(18, headY + 12);
+      ctx.lineTo(15, -30);
+      ctx.lineTo(-15, -30);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Black Belt (Kuro-obi)
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-16, -34, 32, 7);
+      ctx.beginPath();
+      ctx.moveTo(0, -30);
+      ctx.lineTo(-6, -10);
+      ctx.lineTo(2, -10);
+      ctx.fill();
+
+      // Legs
+      ctx.fillStyle = '#f8fafc';
+      if (isLeaping) {
+        // 空中での躍動感ある脚のポーズ（前脚を伸ばし、後脚を曲げる）
+        ctx.beginPath();
+        ctx.moveTo(-12, -30);
+        ctx.lineTo(-22, -8);
+        ctx.lineTo(-14, -6);
+        ctx.lineTo(-6, -30);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(6, -30);
+        ctx.lineTo(18, 5);
+        ctx.lineTo(26, 3);
+        ctx.lineTo(14, -30);
+        ctx.fill();
+      } else {
+        // 地面にどっしり構えた足
+        ctx.beginPath();
+        ctx.moveTo(-12, -30);
+        ctx.lineTo(-28, 0);
+        ctx.lineTo(-18, 0);
+        ctx.lineTo(-6, -30);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(6, -30);
+        ctx.lineTo(24, 0);
+        ctx.lineTo(32, 0);
+        ctx.lineTo(14, -30);
+        ctx.fill();
+      }
+
+      // 昇竜拳のアッパーカット演出
+      if (state === 'punching') {
+        if (progress < 0.22) {
+          // しゃがみ溜めポーズ（拳を下に沈める）
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-18, headY + 28, 12, 14);
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(-14, headY + 44, 7, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(8, headY + 18);
+          ctx.lineTo(14, headY + 36);
+          ctx.stroke();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(14, headY + 38, 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 溜めの気のエフェクト
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, -10, 24 + Math.sin(kiAuraFrame * 10) * 4, 0, Math.PI * 2);
+          ctx.stroke();
+
+        } else if (isLeaping) {
+          // 昇竜拳発動！右腕を天高く真上に突き上げる！
+          const fistX = 14;
+          const fistY = headY - 42; // 頭上高く突き出す
+
+          // 左手は胸に引きつける
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-14, headY + 18, 12, 10);
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(-14, headY + 24, 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 右腕（垂直のアッパーカット）
+          ctx.fillStyle = '#f8fafc';
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 11;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(6, headY + 15);
+          ctx.lineTo(fistX, fistY);
+          ctx.stroke();
+
+          // 突き上げた拳
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(fistX, fistY, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 昇竜の炎・気のオーラエフェクト
+          const auraGrad = ctx.createLinearGradient(fistX, fistY - 10, fistX - 20, fistY + 70);
+          auraGrad.addColorStop(0, 'rgba(249, 115, 22, 0.9)');  // Orange
+          auraGrad.addColorStop(0.5, 'rgba(234, 179, 8, 0.7)'); // Yellow
+          auraGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');    // Cyan fade
+
+          ctx.fillStyle = auraGrad;
+          ctx.beginPath();
+          ctx.moveTo(fistX - 10, fistY - 6);
+          ctx.quadraticCurveTo(fistX + 22, fistY + 30, fistX + 6, fistY + 65);
+          ctx.lineTo(fistX - 16, fistY + 50);
+          ctx.quadraticCurveTo(fistX - 6, fistY + 20, fistX - 10, fistY - 6);
+          ctx.fill();
+
+          // 拳先端のインパクトスパーク
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(fistX, fistY, 14, 0, Math.PI * 2);
+          ctx.fill();
+
+        } else {
+          // 着地ポーズ
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(8, headY + 18);
+          ctx.lineTo(18, headY + 32);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-8, headY + 18);
+          ctx.lineTo(-14, headY + 32);
+          ctx.stroke();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.arc(20, headY + 32, 6, 0, Math.PI * 2);
+          ctx.arc(-16, headY + 32, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+      } else if (secPunchProgress > 0) {
+        // カウントダウン中（1秒ごとの正拳突き）
+        const punchDist = Math.sin(secPunchProgress * Math.PI) * 35;
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-18, headY + 20, 10, 12);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(-20, headY + 26, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        const armStartX = 5;
+        const armStartY = headY + 20;
+        const armLength = 15 + punchDist;
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(armStartX, armStartY);
+        ctx.lineTo(armStartX + armLength, armStartY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(armStartX + armLength + 4, armStartY, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+      } else {
+        // 通常の構え
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(8, headY + 18);
+        ctx.lineTo(20, headY + 28);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-8, headY + 18);
+        ctx.lineTo(-16, headY + 30);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(22, headY + 28, 6, 0, Math.PI * 2);
+        ctx.arc(-18, headY + 30, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    window.onload = function() {
+      resizeCanvas();
+      updateDisplay();
+      drawStage();
+    };
+  </script>
+</body>
+</html>

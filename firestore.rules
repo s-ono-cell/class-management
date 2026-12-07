@@ -1,0 +1,430 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isValidLinksList(links) {
+      return links is list
+        && links.size() <= 4
+        && (
+          links.size() == 0
+          || (
+            links[0] is map
+            && links[0].keys().hasAll(['id', 'label', 'url'])
+            && links[0].keys().hasOnly(['id', 'label', 'url'])
+            && isValidId(links[0].id)
+            && links[0].label is string && links[0].label.size() >= 1 && links[0].label.size() <= 80
+            && links[0].url is string && links[0].url.size() >= 1 && links[0].url.size() <= 500
+          )
+        );
+    }
+
+    function isValidPeriodsList(periods) {
+      return periods is list
+        && periods.size() >= 1
+        && periods.size() <= 12
+        && periods[0] is map
+        && periods[0].keys().hasAll(['period', 'start', 'end'])
+        && periods[0].keys().hasOnly(['period', 'start', 'end'])
+        && periods[0].period is int
+        && periods[0].period >= 1
+        && periods[0].period <= 12
+        && periods[0].start is string && periods[0].start.size() == 5 && periods[0].start.matches('^[0-2][0-9]:[0-5][0-9]$')
+        && periods[0].end is string && periods[0].end.size() == 5 && periods[0].end.matches('^[0-2][0-9]:[0-5][0-9]$');
+    }
+
+    function isValidClassesList(classes) {
+      return classes is list
+        && classes.size() <= 30
+        && (
+          classes.size() == 0
+          || (classes[0] is string && classes[0].size() >= 1 && classes[0].size() <= 60)
+        );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasAll(['ownerId', 'activeScheduleId', 'seeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'activeScheduleId', 'seeded', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.activeScheduleId)
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuickLink(data, userId) {
+      return data.keys().hasAll(['ownerId', 'label', 'url', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'label', 'url', 'icon', 'order', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 500
+        && (!('icon' in data) || (data.icon is string && data.icon.size() <= 40))
+        && (data.order is int || data.order is float)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTimetableSlot(data, userId) {
+      return data.keys().hasAll(['ownerId', 'day', 'period', 'subject', 'links', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'day', 'period', 'subject', 'links', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.day is string && data.day.size() == 1 && data.day in ['月', '火', '水', '木', '金']
+        && data.period is int && data.period >= 1 && data.period <= 8
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100
+        && isValidLinksList(data.links)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBellSchedule(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'periods', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'periods', 'order', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && isValidPeriodsList(data.periods)
+        && (data.order is int || data.order is float)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTodo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'text', 'category', 'done', 'pinned', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'text', 'category', 'done', 'pinned', 'order', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
+        && data.category is string && data.category.size() <= 20 && data.category in ['授業準備', '採点・評価', '校務', 'その他']
+        && data.done is bool
+        && data.pinned is bool
+        && (data.order is int || data.order is float)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'content', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'content', 'order', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.content is string && data.content.size() <= 20000
+        && (data.order is int || data.order is float)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'classes', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'classes', 'icon', 'order', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidClassesList(data.classes)
+        && (!('icon' in data) || (data.icon is string && data.icon.size() <= 40))
+        && (data.order is int || data.order is float)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProgressRecord(data, userId) {
+      return data.keys().hasAll(['ownerId', 'subjectId', 'date', 'className', 'lessonNo', 'unit', 'status', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'subjectId', 'date', 'className', 'lessonNo', 'unit', 'status', 'note', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.subjectId)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 60
+        && data.lessonNo is string && data.lessonNo.size() <= 40
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 150
+        && data.status is string && data.status.size() <= 20 && data.status in ['進行中', '遅れ・繰越', '単元完了', '完了', '途中', '次回繰越']
+        && data.note is string && data.note.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUnitPlan(data, userId) {
+      return data.keys().hasAll(['ownerId', 'subjectId', 'order', 'lessonNo', 'unit', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'subjectId', 'order', 'lessonNo', 'unit', 'hours', 'description', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.subjectId)
+        && (data.order is int || data.order is float)
+        && data.lessonNo is string && data.lessonNo.size() <= 40
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 150
+        && (!('hours' in data) || (data.hours is string && data.hours.size() <= 30))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+
+      match /preferences/{prefId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(prefId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(prefId)
+          && prefId == 'active'
+          && isValidPreferences(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(prefId)
+          && isValidPreferences(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['activeScheduleId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['activeScheduleId', 'seeded', 'updatedAt'])
+          );
+        allow delete: if false;
+      }
+
+      match /quickLinks/{linkId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(linkId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(linkId)
+          && isValidQuickLink(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(linkId)
+          && isValidQuickLink(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['label', 'url', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['label', 'url', 'icon', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['icon', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(linkId);
+      }
+
+      match /timetableSlots/{slotId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(slotId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(slotId)
+          && isValidTimetableSlot(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(slotId)
+          && isValidTimetableSlot(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['links', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(slotId);
+      }
+
+      match /bellSchedules/{scheduleId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(scheduleId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(scheduleId)
+          && isValidBellSchedule(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(scheduleId)
+          && isValidBellSchedule(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['periods', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(scheduleId);
+      }
+
+      match /todos/{todoId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(todoId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(todoId)
+          && isValidTodo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(todoId)
+          && isValidTodo(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['done', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'order', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(todoId);
+      }
+
+      match /memos/{memoId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(memoId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(memoId)
+          && isValidMemo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(memoId)
+          && isValidMemo(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(memoId);
+      }
+
+      match /subjects/{subjectId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(subjectId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(subjectId)
+          && isValidSubject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(subjectId)
+          && isValidSubject(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['classes', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['icon', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(subjectId);
+      }
+
+      match /progressRecords/{recordId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(recordId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(recordId)
+          && isValidProgressRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/subjects/$(incoming().subjectId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(recordId)
+          && isValidProgressRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().subjectId == existing().subjectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(recordId);
+      }
+
+      match /unitPlans/{planId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(planId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(planId)
+          && isValidUnitPlan(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/subjects/$(incoming().subjectId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(planId)
+          && isValidUnitPlan(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().subjectId == existing().subjectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'lessonNo', 'unit', 'hours', 'description', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['lessonNo', 'unit', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['hours', 'description', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(planId);
+      }
+    }
+  }
+}

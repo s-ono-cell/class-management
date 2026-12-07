@@ -1,0 +1,317 @@
+import { useCallback, useMemo, useState } from 'react';
+import { Header } from './components/Header';
+import { LoginScreen } from './components/LoginScreen';
+import { MemoPane } from './components/MemoPane';
+import { SidebarMenu, type ActiveNavTarget } from './components/SidebarMenu';
+import { SubjectProgressView } from './components/SubjectProgressView';
+import { TimerView } from './components/TimerView';
+import { TimetableLauncher } from './components/TimetableLauncher';
+import { TodoPane } from './components/TodoPane';
+import { useAuth } from './contexts/AuthContext';
+import { useDarkMode } from './hooks/useDarkMode';
+import { useWorkspaceData } from './hooks/useWorkspaceData';
+import type { SubjectConfig } from './types/workspace';
+
+function AuthenticatedWorkspace() {
+  const { user, signOutUser } = useAuth();
+  const { isDark, toggleDarkMode } = useDarkMode();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isTimetableOpen, setIsTimetableOpen] = useState(true);
+  const [isSettingsMode, setIsSettingsMode] = useState(false);
+  const [activeNav, setActiveNav] = useState<ActiveNavTarget>({ type: 'workspace' });
+
+  const {
+    quickLinks,
+    timetable,
+    bellSchedules,
+    activeScheduleId,
+    todos,
+    subjects,
+    progressRecords,
+    needsInitialDataPrompt,
+    hasLocalBackupData,
+    isMigratingOrSeeding,
+    importLocalDataToFirestore,
+    seedSampleDataToFirestore,
+    dismissInitialDataPrompt,
+    addQuickLink,
+    updateQuickLinkIcon,
+    removeQuickLink,
+    addTimetableSlot,
+    removeTimetableSlot,
+    addTimetableLink,
+    removeTimetableLink,
+    selectBellSchedule,
+    addBellSchedule,
+    removeBellSchedule,
+    updateBellSchedulePeriodTime,
+    addBellSchedulePeriod,
+    removeBellSchedulePeriod,
+    addTodo,
+    toggleTodoDone,
+    toggleTodoPin,
+    moveTodo,
+    removeTodo,
+    clearCompletedTodos,
+    addSubject,
+    updateSubjectIcon,
+    addClassToSubject,
+    removeClassFromSubject,
+    removeSubject,
+    addProgressRecord,
+    updateProgressStatus,
+    removeProgressRecord,
+    unitPlans,
+    addUnitPlanItem,
+    updateUnitPlanItem,
+    removeUnitPlanItem,
+    reorderUnitPlanItems,
+    importUnitPlanPreset,
+    importUnitPlanFromText,
+  } = useWorkspaceData();
+
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarOpen((prev) => !prev);
+  }, []);
+
+  const toggleTimetable = useCallback(() => {
+    setIsTimetableOpen((prev) => !prev);
+  }, []);
+
+  const toggleSettingsMode = useCallback(() => {
+    setIsSettingsMode((prev) => !prev);
+  }, []);
+
+  const handleSelectWorkspace = useCallback(() => {
+    setActiveNav({ type: 'workspace' });
+  }, []);
+
+  const handleSelectSubject = useCallback((subjectId: string) => {
+    setActiveNav({ type: 'subject', subjectId });
+  }, []);
+
+  const handleSelectSubjectByName = useCallback(
+    (slotSubject: string) => {
+      const trimmed = slotSubject.trim();
+      let bestSubject: SubjectConfig | null = null;
+      let matchedClass = '';
+
+      for (const s of subjects) {
+        if (trimmed === s.name) {
+          bestSubject = s;
+          matchedClass = s.classes[0] ?? '';
+          break;
+        }
+        if (
+          trimmed.startsWith(s.name) &&
+          (!bestSubject || s.name.length > bestSubject.name.length)
+        ) {
+          bestSubject = s;
+          matchedClass = trimmed.slice(s.name.length).trim();
+        }
+      }
+
+      if (bestSubject) {
+        setActiveNav({
+          type: 'subject',
+          subjectId: bestSubject.id,
+          targetClassName: matchedClass,
+        });
+      }
+    },
+    [subjects]
+  );
+
+  const handleSelectTimer = useCallback(() => {
+    setActiveNav({ type: 'timer' });
+  }, []);
+
+  const handleRemoveSubject = useCallback(
+    (subjectId: string) => {
+      removeSubject(subjectId);
+      setActiveNav((prev) =>
+        prev.type === 'subject' && prev.subjectId === subjectId
+          ? { type: 'workspace' }
+          : prev
+      );
+    },
+    [removeSubject]
+  );
+
+  const selectedSubject = useMemo(() => {
+    if (activeNav.type !== 'subject') return null;
+    return subjects.find((s) => s.id === activeNav.subjectId) ?? null;
+  }, [activeNav, subjects]);
+
+  const isWorkspaceActive =
+    activeNav.type === 'workspace' || (activeNav.type === 'subject' && !selectedSubject);
+
+  const userLabel = user?.displayName || user?.email || null;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F0F4F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <Header
+        isDark={isDark}
+        onToggleDark={toggleDarkMode}
+        isSidebarOpen={isSidebarOpen}
+        isTimetableOpen={isTimetableOpen}
+        onToggleTimetable={toggleTimetable}
+        isSettingsMode={isSettingsMode}
+        onToggleSettingsMode={toggleSettingsMode}
+        userLabel={userLabel}
+        onSignOut={signOutUser}
+      />
+
+      <div className="flex-1 w-full flex flex-col lg:flex-row items-stretch">
+        <SidebarMenu
+          isCollapsed={!isSidebarOpen}
+          onToggleCollapse={toggleSidebar}
+          isSettingsMode={isSettingsMode}
+          activeNav={activeNav}
+          onSelectWorkspace={handleSelectWorkspace}
+          onSelectSubject={handleSelectSubject}
+          onSelectTimer={handleSelectTimer}
+          subjects={subjects}
+          progressRecords={progressRecords}
+          onAddSubject={addSubject}
+          onUpdateSubjectIcon={updateSubjectIcon}
+          onRemoveSubject={handleRemoveSubject}
+          quickLinks={quickLinks}
+          onAddQuickLink={addQuickLink}
+          onUpdateQuickLinkIcon={updateQuickLinkIcon}
+          onRemoveQuickLink={removeQuickLink}
+        />
+
+        <main className="flex-1 min-w-0 px-4 sm:px-6 py-4">
+          <div className="w-full space-y-4">
+            {needsInitialDataPrompt && (
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg border border-[#AECBFA] dark:border-blue-800 bg-[#E8F0FE]/70 dark:bg-blue-950/30">
+                <p className="text-xs text-slate-700 dark:text-slate-200">
+                  Firebaseワークスペースの初期データを読み込みますか？（いつでも設定から編集できます）
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {hasLocalBackupData && (
+                    <button
+                      type="button"
+                      disabled={isMigratingOrSeeding}
+                      onClick={() => void importLocalDataToFirestore()}
+                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#1A73E8] text-white hover:bg-[#1765CC] disabled:opacity-60 cursor-pointer"
+                    >
+                      {isMigratingOrSeeding ? '移行中...' : 'このブラウザの既存データを移行'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isMigratingOrSeeding}
+                    onClick={() => void seedSampleDataToFirestore()}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer disabled:opacity-60 ${
+                      hasLocalBackupData
+                        ? 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50'
+                        : 'bg-[#1A73E8] text-white hover:bg-[#1765CC]'
+                    }`}
+                  >
+                    サンプルデータで始める
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isMigratingOrSeeding}
+                    onClick={() => void dismissInitialDataPrompt()}
+                    className="px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    空のまま始める
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className={isWorkspaceActive ? 'space-y-4' : 'hidden'}>
+              <TimetableLauncher
+                isOpen={isTimetableOpen}
+                isSettingsMode={isSettingsMode}
+                slots={timetable}
+                bellSchedules={bellSchedules}
+                activeScheduleId={activeScheduleId}
+                subjects={subjects}
+                onSelectSchedule={selectBellSchedule}
+                onAddSchedule={addBellSchedule}
+                onRemoveSchedule={removeBellSchedule}
+                onUpdateSchedulePeriodTime={updateBellSchedulePeriodTime}
+                onAddSchedulePeriod={addBellSchedulePeriod}
+                onRemoveSchedulePeriod={removeBellSchedulePeriod}
+                onAddSlot={addTimetableSlot}
+                onRemoveSlot={removeTimetableSlot}
+                onAddLink={addTimetableLink}
+                onRemoveLink={removeTimetableLink}
+                onSelectSubjectByName={handleSelectSubjectByName}
+              />
+
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-3 items-stretch">
+                {/* 左ペイン：やることリスト（常時表示・月火幅に合わせる） */}
+                <div className="lg:col-span-2">
+                  <TodoPane
+                    todos={todos}
+                    expandAll={!isTimetableOpen}
+                    onAdd={addTodo}
+                    onToggleDone={toggleTodoDone}
+                    onTogglePin={toggleTodoPin}
+                    onMove={moveTodo}
+                    onRemove={removeTodo}
+                    onClearCompleted={clearCompletedTodos}
+                  />
+                </div>
+
+                {/* 右ペイン：メモ（水木金幅に合わせる） */}
+                <div className="lg:col-span-3">
+                  <MemoPane expandAll={!isTimetableOpen} />
+                </div>
+              </div>
+            </div>
+
+            {selectedSubject && activeNav.type === 'subject' && (
+              <SubjectProgressView
+                isSettingsMode={isSettingsMode}
+                subject={selectedSubject}
+                records={progressRecords}
+                targetClassName={activeNav.targetClassName}
+                unitPlans={unitPlans}
+                onAddClass={addClassToSubject}
+                onRemoveClass={removeClassFromSubject}
+                onAddRecord={addProgressRecord}
+                onUpdateStatus={updateProgressStatus}
+                onRemoveRecord={removeProgressRecord}
+                onAddUnitPlanItem={addUnitPlanItem}
+                onUpdateUnitPlanItem={updateUnitPlanItem}
+                onRemoveUnitPlanItem={removeUnitPlanItem}
+                onReorderUnitPlanItems={reorderUnitPlanItems}
+                onImportUnitPlanPreset={importUnitPlanPreset}
+                onImportUnitPlanFromText={importUnitPlanFromText}
+              />
+            )}
+
+            <div className={activeNav.type === 'timer' ? 'block' : 'hidden'}>
+              <TimerView isActive={activeNav.type === 'timer'} />
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const { user, authReady } = useAuth();
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F0F4F9] dark:bg-slate-950 text-slate-600 dark:text-slate-300 text-sm">
+        認証状態を確認しています...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginScreen />;
+  }
+
+  return <AuthenticatedWorkspace />;
+}

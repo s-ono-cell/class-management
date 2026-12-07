@@ -1,0 +1,1325 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Timestamp,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type DocumentData,
+} from 'firebase/firestore';
+import { useAuth } from '../contexts/AuthContext';
+import { OperationType, db, handleFirestoreError } from '../lib/firebase';
+import {
+  LIMITS,
+  sanitizeBellSchedule,
+  sanitizeBoundedString,
+  sanitizeClassesList,
+  sanitizeIconKey,
+  sanitizeId,
+  sanitizeIsoDate,
+  sanitizePeriods,
+  sanitizeProgressStatus,
+  sanitizeTimetableLinks,
+  sanitizeTodoCategory,
+  sanitizeUrl,
+  sanitizeWeekday,
+} from '../lib/firestoreValidation';
+import {
+  DEFAULT_BELL_SCHEDULES,
+  GENERAL_UNIT_PLAN_PRESET,
+  INFO_UNIT_PLAN_PRESET,
+  SAMPLE_GENERAL_SETTINGS,
+  SAMPLE_MEMO,
+  SAMPLE_PROGRESS_RECORDS,
+  SAMPLE_SUBJECTS,
+  SAMPLE_TODOS,
+  SOUGOU_UNIT_PLAN_PRESET,
+} from '../lib/sampleData';
+import type {
+  BellSchedule,
+  ProgressStatus,
+  QuickLink,
+  SubjectConfig,
+  SubjectProgressRecord,
+  TimetableSlot,
+  TodoCategory,
+  TodoItem,
+  UnitPlanItem,
+  Weekday,
+} from '../types/workspace';
+import {
+  normalizeBellSchedule,
+  normalizeMemoNote,
+  normalizeQuickLink,
+  normalizeSubjectConfig,
+  normalizeSubjectProgressRecord,
+  normalizeTimetableSlot,
+  normalizeTodoItem,
+  normalizeUnitPlanItem,
+} from '../types/workspace';
+
+interface OrderedQuickLink extends QuickLink {
+  order: number;
+}
+interface OrderedBellSchedule extends BellSchedule {
+  order: number;
+}
+interface OrderedTodoItem extends TodoItem {
+  order: number;
+}
+interface OrderedSubjectConfig extends SubjectConfig {
+  order: number;
+}
+
+function toMillis(val: unknown, fallback = Date.now()): number {
+  if (val instanceof Timestamp) return val.toMillis();
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  return fallback;
+}
+
+function hasLocalBackup(): boolean {
+  try {
+    return localStorage.getItem('infodesk_initialized_v1') === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function useWorkspaceData() {
+  const { user, authReady } = useAuth();
+  const uid = user?.uid ?? null;
+
+  const [quickLinks, setQuickLinks] = useState<OrderedQuickLink[]>([]);
+  const [timetable, setTimetable] = useState<TimetableSlot[]>([]);
+  const [bellSchedules, setBellSchedules] = useState<OrderedBellSchedule[]>(() =>
+    DEFAULT_BELL_SCHEDULES.map((s, idx) => ({ ...s, order: idx }))
+  );
+  const [activeScheduleId, setActiveScheduleId] = useState<string>('sched-normal');
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [seeded, setSeeded] = useState<boolean>(true);
+  const [todos, setTodos] = useState<OrderedTodoItem[]>([]);
+  const [subjects, setSubjects] = useState<OrderedSubjectConfig[]>([]);
+  const [progressRecords, setProgressRecords] = useState<SubjectProgressRecord[]>([]);
+  const [isMigratingOrSeeding, setIsMigratingOrSeeding] = useState(false);
+  const [hasLocalBackupData] = useState<boolean>(() => hasLocalBackup());
+
+  const initAttemptedUidRef = useRef<string | null>(null);
+
+  // 1. One-time baseline setup (preferences/active + 3 default bell schedules = 4 docs)
+  useEffect(() => {
+    if (!authReady || !uid) {
+      initAttemptedUidRef.current = null;
+      return;
+    }
+    if (initAttemptedUidRef.current === uid) return;
+    initAttemptedUidRef.current = uid;
+
+    const ensureBaseline = async () => {
+      const prefPath = `users/${uid}/preferences/active`;
+      try {
+        const prefRef = doc(db, 'users', uid, 'preferences', 'active');
+        const prefSnap = await getDoc(prefRef);
+        if (!prefSnap.exists()) {
+          const batch = writeBatch(db);
+          batch.set(prefRef, {
+            ownerId: uid,
+            activeScheduleId: 'sched-normal',
+            seeded: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          DEFAULT_BELL_SCHEDULES.forEach((sched, idx) => {
+            const schedRef = doc(db, 'users', uid, 'bellSchedules', sched.id);
+            batch.set(schedRef, {
+              ownerId: uid,
+              name: sched.name,
+              periods: sanitizePeriods(sched.periods),
+              order: idx,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          });
+          await batch.commit();
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, prefPath);
+      }
+    };
+
+    void ensureBaseline();
+  }, [authReady, uid]);
+
+  // 2. Real-time scoped Firestore listeners (strictly gated on authReady && uid, bounded with limit)
+  useEffect(() => {
+    if (!authReady || !uid) {
+      setQuickLinks([]);
+      setTimetable([]);
+      setBellSchedules(DEFAULT_BELL_SCHEDULES.map((s, idx) => ({ ...s, order: idx })));
+      setActiveScheduleId('sched-normal');
+      setPreferencesLoaded(false);
+      setSeeded(true);
+      setTodos([]);
+      setSubjects([]);
+      setProgressRecords([]);
+      return;
+    }
+
+    const unsubscribers: (() => void)[] = [];
+
+    const prefPath = `users/${uid}/preferences`;
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, prefPath), where('ownerId', '==', uid), limit(5)),
+        (snap) => {
+          const activeDoc = snap.docs.find((d) => d.id === 'active') ?? snap.docs[0];
+          if (activeDoc) {
+            const data = activeDoc.data({ serverTimestamps: 'estimate' });
+            setActiveScheduleId(
+              typeof data.activeScheduleId === 'string' && data.activeScheduleId
+                ? data.activeScheduleId
+                : 'sched-normal'
+            );
+            setSeeded(Boolean(data.seeded));
+            setPreferencesLoaded(true);
+          }
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, prefPath)
+      )
+    );
+
+    const linksPath = `users/${uid}/quickLinks`;
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, linksPath), where('ownerId', '==', uid), limit(100)),
+        (snap) => {
+          const list = snap.docs
+            .map((d) => {
+              const data = d.data({ serverTimestamps: 'estimate' }) as DocumentData;
+              return {
+                id: d.id,
+                label: typeof data.label === 'string' ? data.label : 'リンク',
+                url: typeof data.url === 'string' ? data.url : 'https://',
+                icon: typeof data.icon === 'string' ? data.icon : '',
+                order: typeof data.order === 'number' ? data.order : 0,
+              };
+            })
+            .sort((a, b) => a.order - b.order);
+          setQuickLinks(list);
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, linksPath)
+      )
+    );
+
+    const slotsPath = `users/${uid}/timetableSlots`;
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, slotsPath), where('ownerId', '==', uid), limit(100)),
+        (snap) => {
+          const list = snap.docs.map((d) => {
+            const data = d.data({ serverTimestamps: 'estimate' });
+            return normalizeTimetableSlot({
+              id: d.id,
+              day: data.day,
+              period: data.period,
+              subject: data.subject,
+              links: Array.isArray(data.links) ? data.links : [],
+            });
+          });
+          setTimetable(list);
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, slotsPath)
+      )
+    );
+
+    const schedPath = `users/${uid}/bellSchedules`;
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, schedPath), where('ownerId', '==', uid), limit(50)),
+        (snap) => {
+          if (snap.empty) return;
+          const list: OrderedBellSchedule[] = snap.docs
+            .map((d) => {
+              const data = d.data({ serverTimestamps: 'estimate' });
+              const norm = normalizeBellSchedule({
+                id: d.id,
+                name: data.name,
+                periods: data.periods,
+              });
+              return {
+                ...norm,
+                order: typeof data.order === 'number' ? data.order : 0,
+              };
+            })
+            .sort((a, b) => a.order - b.order);
+          setBellSchedules(list);
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, schedPath)
+      )
+    );
+
+    const todosPath = `users/${uid}/todos`;
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, todosPath), where('ownerId', '==', uid), limit(200)),
+        (snap) => {
+          const list: OrderedTodoItem[] = snap.docs
+            .map((d) => {
+              const data = d.data({ serverTimestamps: 'estimate' });
+              return {
+                id: d.id,
+                text: typeof data.text === 'string' ? data.text : '',
+                category: sanitizeTodoCategory(String(data.category ?? '')),
+                done: Boolean(data.done),
+                pinned: Boolean(data.pinned),
+                createdAt: toMillis(data.createdAt),
+                order: typeof data.order === 'number' ? data.order : 0,
+              };
+            })
+            .sort((a, b) => a.order - b.order);
+          setTodos(list);
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, todosPath)
+      )
+    );
+
+    const subjPath = `users/${uid}/subjects`;
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, subjPath), where('ownerId', '==', uid), limit(100)),
+        (snap) => {
+          const list: OrderedSubjectConfig[] = snap.docs
+            .map((d) => {
+              const data = d.data({ serverTimestamps: 'estimate' });
+              return {
+                id: d.id,
+                name: typeof data.name === 'string' ? data.name : '無題の教科',
+                classes: Array.isArray(data.classes)
+                  ? data.classes.filter((c): c is string => typeof c === 'string')
+                  : [],
+                icon: typeof data.icon === 'string' ? data.icon : '',
+                createdAt: toMillis(data.createdAt),
+                order: typeof data.order === 'number' ? data.order : 0,
+              };
+            })
+            .sort((a, b) => a.order - b.order);
+          setSubjects(list);
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, subjPath)
+      )
+    );
+
+    const progPath = `users/${uid}/progressRecords`;
+    unsubscribers.push(
+      onSnapshot(
+        query(collection(db, progPath), where('ownerId', '==', uid), limit(300)),
+        (snap) => {
+          const list: SubjectProgressRecord[] = snap.docs
+            .map((d) => {
+              const data = d.data({ serverTimestamps: 'estimate' });
+              return {
+                id: d.id,
+                subjectId: typeof data.subjectId === 'string' ? data.subjectId : '',
+                date: typeof data.date === 'string' ? data.date : '',
+                className: typeof data.className === 'string' ? data.className : '',
+                lessonNo: typeof data.lessonNo === 'string' ? data.lessonNo : '',
+                unit: typeof data.unit === 'string' ? data.unit : '',
+                status: sanitizeProgressStatus(String(data.status ?? '')),
+                note: typeof data.note === 'string' ? data.note : '',
+                createdAt: toMillis(data.createdAt),
+              };
+            })
+            .sort((a, b) => b.createdAt - a.createdAt);
+          setProgressRecords(list);
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, progPath)
+      )
+    );
+
+    return () => {
+      unsubscribers.forEach((unsub) => unsub());
+    };
+  }, [authReady, uid]);
+
+  // --- Explicit One-Time Import / Seed Actions ---
+  const commitDataToFirestore = useCallback(
+    async (payload: {
+      quickLinks: QuickLink[];
+      timetable: TimetableSlot[];
+      bellSchedules: BellSchedule[];
+      activeScheduleId: string;
+      todos: TodoItem[];
+      memos: { id: string; content: string }[];
+      subjects: SubjectConfig[];
+      progressRecords: SubjectProgressRecord[];
+    }) => {
+      if (!uid) return;
+      setIsMigratingOrSeeding(true);
+      try {
+        const batch = writeBatch(db);
+        const existingSchedIds = new Set(bellSchedules.map((s) => s.id));
+
+        // 1. Bell schedules
+        let targetActiveId = sanitizeId(payload.activeScheduleId);
+        const validSchedIds = new Set<string>(existingSchedIds);
+        payload.bellSchedules.forEach((rawSched, idx) => {
+          const clean = sanitizeBellSchedule(rawSched);
+          validSchedIds.add(clean.id);
+          const ref = doc(db, 'users', uid, 'bellSchedules', clean.id);
+          if (existingSchedIds.has(clean.id)) {
+            batch.update(ref, {
+              periods: clean.periods,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            batch.set(ref, {
+              ownerId: uid,
+              name: clean.name,
+              periods: clean.periods,
+              order: bellSchedules.length + idx,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        });
+        if (!validSchedIds.has(targetActiveId)) {
+          targetActiveId = bellSchedules[0]?.id ?? 'sched-normal';
+        }
+
+        // 2. Quick links
+        payload.quickLinks.forEach((link, idx) => {
+          const id = sanitizeId(link.id);
+          const label = sanitizeBoundedString(link.label, LIMITS.QUICK_LINK_LABEL_MAX);
+          if (!label) return;
+          batch.set(doc(db, 'users', uid, 'quickLinks', id), {
+            ownerId: uid,
+            label,
+            url: sanitizeUrl(link.url),
+            icon: sanitizeIconKey(link.icon),
+            order: idx,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+
+        // 3. Timetable slots
+        payload.timetable.forEach((slot) => {
+          const id = sanitizeId(slot.id);
+          const subject = sanitizeBoundedString(slot.subject, LIMITS.SUBJECT_MAX);
+          if (!subject) return;
+          batch.set(doc(db, 'users', uid, 'timetableSlots', id), {
+            ownerId: uid,
+            day: sanitizeWeekday(slot.day),
+            period: Math.max(1, Math.min(8, Math.round(slot.period) || 1)),
+            subject,
+            links: sanitizeTimetableLinks(slot.links),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+
+        // 4. Todos
+        payload.todos.forEach((todo, idx) => {
+          const id = sanitizeId(todo.id);
+          const text = sanitizeBoundedString(todo.text, LIMITS.TODO_TEXT_MAX);
+          if (!text) return;
+          batch.set(doc(db, 'users', uid, 'todos', id), {
+            ownerId: uid,
+            text,
+            category: sanitizeTodoCategory(todo.category),
+            done: Boolean(todo.done),
+            pinned: Boolean(todo.pinned),
+            order: idx,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+
+        // 5. Memos
+        payload.memos.forEach((memo, idx) => {
+          const id = sanitizeId(memo.id);
+          batch.set(doc(db, 'users', uid, 'memos', id), {
+            ownerId: uid,
+            content: memo.content.slice(0, LIMITS.MEMO_CONTENT_MAX),
+            order: idx,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+
+        // 6. Subjects
+        const subjectIdMap = new Map<string, string>();
+        payload.subjects.forEach((subj, idx) => {
+          const id = sanitizeId(subj.id);
+          const name = sanitizeBoundedString(subj.name, LIMITS.SUBJECT_NAME_MAX);
+          if (!name) return;
+          subjectIdMap.set(subj.id, id);
+          batch.set(doc(db, 'users', uid, 'subjects', id), {
+            ownerId: uid,
+            name,
+            classes: sanitizeClassesList(subj.classes),
+            icon: sanitizeIconKey(subj.icon),
+            order: idx,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+
+        // 7. Progress records (only those referencing valid subjects in this batch or existing subjects)
+        const existingSubjectIds = new Set(subjects.map((s) => s.id));
+        payload.progressRecords.forEach((rec) => {
+          const mappedSubjId = subjectIdMap.get(rec.subjectId) ?? rec.subjectId;
+          if (!subjectIdMap.has(rec.subjectId) && !existingSubjectIds.has(mappedSubjId)) {
+            return;
+          }
+          const id = sanitizeId(rec.id);
+          const className = sanitizeBoundedString(rec.className || '全体', LIMITS.CLASS_NAME_MAX);
+          const unit = sanitizeBoundedString(rec.unit || '授業記録', LIMITS.UNIT_MAX);
+          batch.set(doc(db, 'users', uid, 'progressRecords', id), {
+            ownerId: uid,
+            subjectId: mappedSubjId,
+            date: sanitizeIsoDate(rec.date),
+            className,
+            lessonNo: sanitizeBoundedString(rec.lessonNo, LIMITS.LESSON_NO_MAX),
+            unit,
+            status: sanitizeProgressStatus(rec.status),
+            note: rec.note.trim().slice(0, LIMITS.NOTE_MAX),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        });
+
+        // 8. Mark seeded: true
+        batch.update(doc(db, 'users', uid, 'preferences', 'active'), {
+          activeScheduleId: targetActiveId,
+          seeded: true,
+          updatedAt: serverTimestamp(),
+        });
+
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+      } finally {
+        setIsMigratingOrSeeding(false);
+      }
+    },
+    [uid, bellSchedules, subjects]
+  );
+
+  const importLocalDataToFirestore = useCallback(async () => {
+    try {
+      const parseJson = <T,>(key: string, fallback: T): T => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        try {
+          return JSON.parse(raw) as T;
+        } catch {
+          return fallback;
+        }
+      };
+
+      const settingsRaw = parseJson<{
+        quickLinks?: unknown[];
+        timetable?: unknown[];
+        bellSchedules?: unknown[];
+        activeScheduleId?: string;
+      }>('infodesk_settings_v1', {});
+
+      const quickLinksLocal = Array.isArray(settingsRaw.quickLinks)
+        ? settingsRaw.quickLinks.map((x) => normalizeQuickLink(x as Partial<QuickLink>))
+        : SAMPLE_GENERAL_SETTINGS.quickLinks;
+      const timetableLocal = Array.isArray(settingsRaw.timetable)
+        ? settingsRaw.timetable.map((x) => normalizeTimetableSlot(x as Partial<TimetableSlot>))
+        : SAMPLE_GENERAL_SETTINGS.timetable;
+      const bellSchedulesLocal = Array.isArray(settingsRaw.bellSchedules)
+        ? settingsRaw.bellSchedules.map((x) => normalizeBellSchedule(x as Partial<BellSchedule>))
+        : DEFAULT_BELL_SCHEDULES;
+      const activeIdLocal =
+        typeof settingsRaw.activeScheduleId === 'string'
+          ? settingsRaw.activeScheduleId
+          : 'sched-normal';
+
+      const todosRaw = parseJson<unknown[]>('infodesk_todos_v1', SAMPLE_TODOS);
+      const todosLocal = Array.isArray(todosRaw)
+        ? todosRaw.map((x) => normalizeTodoItem(x as Partial<TodoItem>))
+        : SAMPLE_TODOS;
+
+      const memosRaw = parseJson<unknown[] | null>('infodesk_memos_v1', null);
+      let memosLocal: { id: string; content: string }[];
+      if (Array.isArray(memosRaw)) {
+        memosLocal = memosRaw
+          .map((x) => normalizeMemoNote(x as { id?: string; content?: string }))
+          .map((m) => ({ id: m.id, content: m.content }));
+      } else {
+        const legacyMemo = parseJson<{ content?: string }>('infodesk_memo_v1', SAMPLE_MEMO);
+        memosLocal = legacyMemo.content?.trim()
+          ? [{ id: crypto.randomUUID(), content: legacyMemo.content }]
+          : [];
+      }
+
+      const subjectsRaw = parseJson<unknown[]>('infodesk_subjects_v1', SAMPLE_SUBJECTS);
+      const subjectsLocal = Array.isArray(subjectsRaw)
+        ? subjectsRaw.map((x) => normalizeSubjectConfig(x as Partial<SubjectConfig>))
+        : SAMPLE_SUBJECTS;
+
+      const progRaw = parseJson<unknown[]>('infodesk_progress_records_v1', SAMPLE_PROGRESS_RECORDS);
+      const progressLocal = Array.isArray(progRaw)
+        ? progRaw.map((x) => normalizeSubjectProgressRecord(x as Partial<SubjectProgressRecord>))
+        : SAMPLE_PROGRESS_RECORDS;
+
+      await commitDataToFirestore({
+        quickLinks: quickLinksLocal,
+        timetable: timetableLocal,
+        bellSchedules: bellSchedulesLocal,
+        activeScheduleId: activeIdLocal,
+        todos: todosLocal,
+        memos: memosLocal,
+        subjects: subjectsLocal,
+        progressRecords: progressLocal,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('{')) throw err;
+      handleFirestoreError(err, OperationType.WRITE, `users/${uid ?? 'unknown'}`);
+    }
+  }, [commitDataToFirestore, uid]);
+
+  const seedSampleDataToFirestore = useCallback(async () => {
+    await commitDataToFirestore({
+      quickLinks: SAMPLE_GENERAL_SETTINGS.quickLinks,
+      timetable: SAMPLE_GENERAL_SETTINGS.timetable,
+      bellSchedules: DEFAULT_BELL_SCHEDULES,
+      activeScheduleId: 'sched-normal',
+      todos: SAMPLE_TODOS,
+      memos: [{ id: 'memo-sample-1', content: SAMPLE_MEMO.content }],
+      subjects: SAMPLE_SUBJECTS,
+      progressRecords: SAMPLE_PROGRESS_RECORDS,
+    });
+  }, [commitDataToFirestore]);
+
+  const dismissInitialDataPrompt = useCallback(async () => {
+    if (!uid) return;
+    const path = `users/${uid}/preferences/active`;
+    try {
+      await updateDoc(doc(db, 'users', uid, 'preferences', 'active'), {
+        seeded: true,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+  }, [uid]);
+
+  // --- CRUD Operations ---
+  const addQuickLink = useCallback(
+    (label: string, url: string, icon?: string) => {
+      if (!uid) return;
+      const cleanLabel = sanitizeBoundedString(label, LIMITS.QUICK_LINK_LABEL_MAX);
+      if (!cleanLabel) return;
+      const id = crypto.randomUUID();
+      const maxOrder = quickLinks.reduce((m, l) => Math.max(m, l.order), -1);
+      const path = `users/${uid}/quickLinks/${id}`;
+      void setDoc(doc(db, 'users', uid, 'quickLinks', id), {
+        ownerId: uid,
+        label: cleanLabel,
+        url: sanitizeUrl(url),
+        icon: sanitizeIconKey(icon),
+        order: maxOrder + 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
+    },
+    [uid, quickLinks]
+  );
+
+  const updateQuickLinkIcon = useCallback(
+    (id: string, icon: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/quickLinks/${id}`;
+      void updateDoc(doc(db, 'users', uid, 'quickLinks', id), {
+        icon: sanitizeIconKey(icon),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid]
+  );
+
+  const removeQuickLink = useCallback(
+    (id: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/quickLinks/${id}`;
+      void deleteDoc(doc(db, 'users', uid, 'quickLinks', id)).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, path)
+      );
+    },
+    [uid]
+  );
+
+  const addTimetableSlot = useCallback(
+    (day: Weekday, period: number, subject: string) => {
+      if (!uid) return;
+      const cleanSubject = sanitizeBoundedString(subject, LIMITS.SUBJECT_MAX);
+      if (!cleanSubject) return;
+      const id = crypto.randomUUID();
+      const path = `users/${uid}/timetableSlots/${id}`;
+      void setDoc(doc(db, 'users', uid, 'timetableSlots', id), {
+        ownerId: uid,
+        day: sanitizeWeekday(day),
+        period: Math.max(1, Math.min(8, Math.round(period) || 1)),
+        subject: cleanSubject,
+        links: [],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
+    },
+    [uid]
+  );
+
+  const removeTimetableSlot = useCallback(
+    (slotId: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/timetableSlots/${slotId}`;
+      void deleteDoc(doc(db, 'users', uid, 'timetableSlots', slotId)).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, path)
+      );
+    },
+    [uid]
+  );
+
+  const addTimetableLink = useCallback(
+    (slotId: string, label: string, url: string) => {
+      if (!uid) return;
+      const cleanLabel = sanitizeBoundedString(label, LIMITS.QUICK_LINK_LABEL_MAX);
+      if (!cleanLabel) return;
+      const target = timetable.find((s) => s.id === slotId);
+      if (!target || target.links.length >= LIMITS.TIMETABLE_LINKS_MAX) return;
+      const nextLinks = sanitizeTimetableLinks([
+        ...target.links,
+        { id: crypto.randomUUID(), label: cleanLabel, url: sanitizeUrl(url) },
+      ]);
+      const path = `users/${uid}/timetableSlots/${slotId}`;
+      void updateDoc(doc(db, 'users', uid, 'timetableSlots', slotId), {
+        links: nextLinks,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, timetable]
+  );
+
+  const removeTimetableLink = useCallback(
+    (slotId: string, linkId: string) => {
+      if (!uid) return;
+      const target = timetable.find((s) => s.id === slotId);
+      if (!target) return;
+      const nextLinks = sanitizeTimetableLinks(target.links.filter((l) => l.id !== linkId));
+      const path = `users/${uid}/timetableSlots/${slotId}`;
+      void updateDoc(doc(db, 'users', uid, 'timetableSlots', slotId), {
+        links: nextLinks,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, timetable]
+  );
+
+  const selectBellSchedule = useCallback(
+    (scheduleId: string) => {
+      if (!uid || activeScheduleId === scheduleId) return;
+      const cleanId = sanitizeId(scheduleId);
+      setActiveScheduleId(cleanId);
+      const path = `users/${uid}/preferences/active`;
+      void updateDoc(doc(db, 'users', uid, 'preferences', 'active'), {
+        activeScheduleId: cleanId,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, activeScheduleId]
+  );
+
+  const addBellSchedule = useCallback(
+    (name: string) => {
+      if (!uid) return null;
+      const cleanName = sanitizeBoundedString(name, LIMITS.SCHEDULE_NAME_MAX);
+      if (!cleanName) return null;
+      const newId = crypto.randomUUID();
+      const template =
+        bellSchedules.find((s) => s.id === activeScheduleId) ?? bellSchedules[0];
+      const maxOrder = bellSchedules.reduce((m, s) => Math.max(m, s.order), -1);
+      const periods = sanitizePeriods(
+        template ? template.periods : DEFAULT_BELL_SCHEDULES[0].periods
+      );
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'users', uid, 'bellSchedules', newId), {
+        ownerId: uid,
+        name: cleanName,
+        periods,
+        order: maxOrder + 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'users', uid, 'preferences', 'active'), {
+        activeScheduleId: newId,
+        updatedAt: serverTimestamp(),
+      });
+      void batch.commit().catch((err) =>
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/bellSchedules/${newId}`)
+      );
+      return newId;
+    },
+    [uid, bellSchedules, activeScheduleId]
+  );
+
+  const removeBellSchedule = useCallback(
+    (scheduleId: string) => {
+      if (!uid || bellSchedules.length <= 1) return;
+      const remaining = bellSchedules.filter((s) => s.id !== scheduleId);
+      if (remaining.length === 0) return;
+
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'users', uid, 'bellSchedules', scheduleId));
+      if (activeScheduleId === scheduleId) {
+        batch.update(doc(db, 'users', uid, 'preferences', 'active'), {
+          activeScheduleId: remaining[0].id,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      void batch.commit().catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, `users/${uid}/bellSchedules/${scheduleId}`)
+      );
+    },
+    [uid, bellSchedules, activeScheduleId]
+  );
+
+  const updateBellSchedulePeriodTime = useCallback(
+    (scheduleId: string, period: number, field: 'start' | 'end', value: string) => {
+      if (!uid || !/^[0-2][0-9]:[0-5][0-9]$/.test(value)) return;
+      const target = bellSchedules.find((s) => s.id === scheduleId);
+      if (!target) return;
+      const nextPeriods = sanitizePeriods(
+        target.periods.map((p) => (p.period === period ? { ...p, [field]: value } : p))
+      );
+      const path = `users/${uid}/bellSchedules/${scheduleId}`;
+      void updateDoc(doc(db, 'users', uid, 'bellSchedules', scheduleId), {
+        periods: nextPeriods,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, bellSchedules]
+  );
+
+  const addBellSchedulePeriod = useCallback(
+    (scheduleId: string) => {
+      if (!uid) return;
+      const target = bellSchedules.find((s) => s.id === scheduleId);
+      if (!target || target.periods.length >= LIMITS.SCHEDULE_PERIODS_MAX) return;
+      const nextPeriod =
+        target.periods.length > 0
+          ? Math.max(...target.periods.map((p) => p.period)) + 1
+          : 1;
+      if (nextPeriod > LIMITS.SCHEDULE_PERIODS_MAX) return;
+      const nextPeriods = sanitizePeriods([
+        ...target.periods,
+        { period: nextPeriod, start: '15:40', end: '16:30' },
+      ]);
+      const path = `users/${uid}/bellSchedules/${scheduleId}`;
+      void updateDoc(doc(db, 'users', uid, 'bellSchedules', scheduleId), {
+        periods: nextPeriods,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, bellSchedules]
+  );
+
+  const removeBellSchedulePeriod = useCallback(
+    (scheduleId: string, period: number) => {
+      if (!uid) return;
+      const target = bellSchedules.find((s) => s.id === scheduleId);
+      if (!target || target.periods.length <= 1) return;
+      const nextPeriods = sanitizePeriods(target.periods.filter((p) => p.period !== period));
+      const path = `users/${uid}/bellSchedules/${scheduleId}`;
+      void updateDoc(doc(db, 'users', uid, 'bellSchedules', scheduleId), {
+        periods: nextPeriods,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, bellSchedules]
+  );
+
+  const addTodo = useCallback(
+    (text: string, category: TodoCategory = 'その他') => {
+      if (!uid) return;
+      const cleanText = sanitizeBoundedString(text, LIMITS.TODO_TEXT_MAX);
+      if (!cleanText) return;
+      const id = crypto.randomUUID();
+      const minOrder = todos.reduce((m, t) => Math.min(m, t.order), 0);
+      const path = `users/${uid}/todos/${id}`;
+      void setDoc(doc(db, 'users', uid, 'todos', id), {
+        ownerId: uid,
+        text: cleanText,
+        category: sanitizeTodoCategory(category),
+        done: false,
+        pinned: false,
+        order: minOrder - 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
+    },
+    [uid, todos]
+  );
+
+  const toggleTodoDone = useCallback(
+    (id: string) => {
+      if (!uid) return;
+      const target = todos.find((t) => t.id === id);
+      if (!target) return;
+      const path = `users/${uid}/todos/${id}`;
+      void updateDoc(doc(db, 'users', uid, 'todos', id), {
+        done: !target.done,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, todos]
+  );
+
+  const toggleTodoPin = useCallback(
+    (id: string) => {
+      if (!uid) return;
+      const target = todos.find((t) => t.id === id);
+      if (!target) return;
+      const nextPinned = !target.pinned;
+      const path = `users/${uid}/todos/${id}`;
+      if (nextPinned) {
+        const minOrder = todos.reduce((m, t) => Math.min(m, t.order), 0);
+        void updateDoc(doc(db, 'users', uid, 'todos', id), {
+          pinned: true,
+          order: minOrder - 1,
+          updatedAt: serverTimestamp(),
+        }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+      } else {
+        void updateDoc(doc(db, 'users', uid, 'todos', id), {
+          pinned: false,
+          updatedAt: serverTimestamp(),
+        }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+      }
+    },
+    [uid, todos]
+  );
+
+  const moveTodo = useCallback(
+    (id: string, direction: 'up' | 'down', visibleIds?: string[]) => {
+      if (!uid) return;
+      const ids = visibleIds ?? todos.map((t) => t.id);
+      const visIdx = ids.indexOf(id);
+      if (visIdx === -1) return;
+      const targetVisIdx = direction === 'up' ? visIdx - 1 : visIdx + 1;
+      if (targetVisIdx < 0 || targetVisIdx >= ids.length) return;
+
+      const targetId = ids[targetVisIdx];
+      const fromItem = todos.find((t) => t.id === id);
+      const toItem = todos.find((t) => t.id === targetId);
+      if (!fromItem || !toItem) return;
+
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', uid, 'todos', fromItem.id), {
+        order: toItem.order,
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'users', uid, 'todos', toItem.id), {
+        order: fromItem.order,
+        updatedAt: serverTimestamp(),
+      });
+      void batch.commit().catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/todos`)
+      );
+    },
+    [uid, todos]
+  );
+
+  const removeTodo = useCallback(
+    (id: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/todos/${id}`;
+      void deleteDoc(doc(db, 'users', uid, 'todos', id)).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, path)
+      );
+    },
+    [uid]
+  );
+
+  const clearCompletedTodos = useCallback(() => {
+    if (!uid) return;
+    const completed = todos.filter((t) => t.done);
+    if (completed.length === 0) return;
+    const batch = writeBatch(db);
+    completed.forEach((t) => {
+      batch.delete(doc(db, 'users', uid, 'todos', t.id));
+    });
+    void batch.commit().catch((err) =>
+      handleFirestoreError(err, OperationType.DELETE, `users/${uid}/todos`)
+    );
+  }, [uid, todos]);
+
+  const addSubject = useCallback(
+    (name: string, classesText: string, icon?: string) => {
+      if (!uid) return null;
+      const cleanName = sanitizeBoundedString(name, LIMITS.SUBJECT_NAME_MAX);
+      if (!cleanName) return null;
+      const classes = sanitizeClassesList(
+        classesText
+          .split(/[,、\s]+/)
+          .map((c) => c.trim())
+          .filter((c) => c.length > 0)
+      );
+      const id = crypto.randomUUID();
+      const maxOrder = subjects.reduce((m, s) => Math.max(m, s.order), -1);
+      const path = `users/${uid}/subjects/${id}`;
+      void setDoc(doc(db, 'users', uid, 'subjects', id), {
+        ownerId: uid,
+        name: cleanName,
+        classes,
+        icon: sanitizeIconKey(icon),
+        order: maxOrder + 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
+      return id;
+    },
+    [uid, subjects]
+  );
+
+  const updateSubjectIcon = useCallback(
+    (subjectId: string, icon: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/subjects/${subjectId}`;
+      void updateDoc(doc(db, 'users', uid, 'subjects', subjectId), {
+        icon: sanitizeIconKey(icon),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid]
+  );
+
+  const addClassToSubject = useCallback(
+    (subjectId: string, className: string) => {
+      if (!uid) return;
+      const cleanClass = sanitizeBoundedString(className, LIMITS.CLASS_NAME_MAX);
+      if (!cleanClass) return;
+      const target = subjects.find((s) => s.id === subjectId);
+      if (!target || target.classes.includes(cleanClass)) return;
+      const nextClasses = sanitizeClassesList([...target.classes, cleanClass]);
+      const path = `users/${uid}/subjects/${subjectId}`;
+      void updateDoc(doc(db, 'users', uid, 'subjects', subjectId), {
+        classes: nextClasses,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, subjects]
+  );
+
+  const removeClassFromSubject = useCallback(
+    (subjectId: string, className: string) => {
+      if (!uid) return;
+      const target = subjects.find((s) => s.id === subjectId);
+      if (!target) return;
+      const nextClasses = sanitizeClassesList(target.classes.filter((c) => c !== className));
+      const path = `users/${uid}/subjects/${subjectId}`;
+      void updateDoc(doc(db, 'users', uid, 'subjects', subjectId), {
+        classes: nextClasses,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, subjects]
+  );
+
+  const removeSubject = useCallback(
+    (subjectId: string) => {
+      if (!uid) return;
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'users', uid, 'subjects', subjectId));
+      progressRecords
+        .filter((r) => r.subjectId === subjectId)
+        .forEach((r) => {
+          batch.delete(doc(db, 'users', uid, 'progressRecords', r.id));
+        });
+      void batch.commit().catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, `users/${uid}/subjects/${subjectId}`)
+      );
+    },
+    [uid, progressRecords]
+  );
+
+  const addProgressRecord = useCallback(
+    (
+      subjectId: string,
+      date: string,
+      className: string,
+      lessonNo: string,
+      unit: string,
+      status: ProgressStatus,
+      note: string
+    ) => {
+      if (!uid) return;
+      const cleanClass = sanitizeBoundedString(className, LIMITS.CLASS_NAME_MAX);
+      const cleanUnit = sanitizeBoundedString(unit, LIMITS.UNIT_MAX);
+      const cleanNo = sanitizeBoundedString(lessonNo, LIMITS.LESSON_NO_MAX);
+      const cleanNote = note.trim().slice(0, LIMITS.NOTE_MAX);
+      if (!subjectId || (!cleanUnit && !cleanNo && !cleanNote)) return;
+
+      const id = crypto.randomUUID();
+      const path = `users/${uid}/progressRecords/${id}`;
+      void setDoc(doc(db, 'users', uid, 'progressRecords', id), {
+        ownerId: uid,
+        subjectId: sanitizeId(subjectId),
+        date: sanitizeIsoDate(date),
+        className: cleanClass || '全体',
+        lessonNo: cleanNo,
+        unit: cleanUnit || '授業記録',
+        status: sanitizeProgressStatus(status),
+        note: cleanNote,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
+    },
+    [uid]
+  );
+
+  const updateProgressStatus = useCallback(
+    (recordId: string, status: ProgressStatus) => {
+      if (!uid) return;
+      const path = `users/${uid}/progressRecords/${recordId}`;
+      void updateDoc(doc(db, 'users', uid, 'progressRecords', recordId), {
+        status: sanitizeProgressStatus(status),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid]
+  );
+
+  const removeProgressRecord = useCallback(
+    (recordId: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/progressRecords/${recordId}`;
+      void deleteDoc(doc(db, 'users', uid, 'progressRecords', recordId)).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, path)
+      );
+    },
+    [uid]
+  );
+
+  const [unitPlans, setUnitPlans] = useState<UnitPlanItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('infodesk_unit_plans_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map((x) => normalizeUnitPlanItem(x));
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  const saveUnitPlansToStorage = (items: UnitPlanItem[]) => {
+    try {
+      localStorage.setItem('infodesk_unit_plans_v1', JSON.stringify(items));
+    } catch {
+      // ignore
+    }
+  };
+
+  const addUnitPlanItem = useCallback(
+    (
+      subjectId: string,
+      lessonNo: string,
+      unit: string,
+      hours = '1',
+      description = ''
+    ) => {
+      let createdId = '';
+      setUnitPlans((prev) => {
+        const subjectCount = prev.filter((u) => u.subjectId === subjectId).length;
+        const autoLessonNo = lessonNo.trim() || `第${subjectCount + 1}回`;
+        const newItem: UnitPlanItem = {
+          id: crypto.randomUUID(),
+          subjectId,
+          order: subjectCount + 1,
+          lessonNo: autoLessonNo,
+          unit: unit.trim(),
+          hours: hours.trim() || '1',
+          description: description.trim(),
+          createdAt: Date.now(),
+        };
+        createdId = newItem.id;
+        const next = [...prev, newItem];
+        saveUnitPlansToStorage(next);
+        return next;
+      });
+      return createdId;
+    },
+    []
+  );
+
+  const updateUnitPlanItem = useCallback(
+    (id: string, updates: Partial<UnitPlanItem>) => {
+      setUnitPlans((prev) => {
+        const next = prev.map((item) =>
+          item.id === id ? { ...item, ...updates } : item
+        );
+        saveUnitPlansToStorage(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const removeUnitPlanItem = useCallback((id: string) => {
+    setUnitPlans((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      saveUnitPlansToStorage(next);
+      return next;
+    });
+  }, []);
+
+  const reorderUnitPlanItems = useCallback((subjectId: string, orderedIds: string[]) => {
+    setUnitPlans((prev) => {
+      const others = prev.filter((u) => u.subjectId !== subjectId);
+      const targetMap = new Map(
+        prev.filter((u) => u.subjectId === subjectId).map((u) => [u.id, u])
+      );
+      const reordered: UnitPlanItem[] = [];
+      orderedIds.forEach((id, idx) => {
+        const item = targetMap.get(id);
+        if (item) {
+          reordered.push({ ...item, order: idx + 1 });
+        }
+      });
+      const next = [...others, ...reordered];
+      saveUnitPlansToStorage(next);
+      return next;
+    });
+  }, []);
+
+  const importUnitPlanPreset = useCallback(
+    (subjectId: string, presetType: 'info' | 'sougou' | 'general') => {
+      const source =
+        presetType === 'info'
+          ? INFO_UNIT_PLAN_PRESET
+          : presetType === 'sougou'
+          ? SOUGOU_UNIT_PLAN_PRESET
+          : GENERAL_UNIT_PLAN_PRESET;
+
+      const createdItems: UnitPlanItem[] = source.map((p, idx) => ({
+        id: crypto.randomUUID(),
+        subjectId,
+        order: idx + 1,
+        lessonNo: p.lessonNo,
+        unit: p.unit,
+        hours: p.hours,
+        description: p.description,
+        createdAt: Date.now() + idx,
+      }));
+
+      setUnitPlans((prev) => {
+        const filtered = prev.filter((u) => u.subjectId !== subjectId);
+        const next = [...filtered, ...createdItems];
+        saveUnitPlansToStorage(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const importUnitPlanFromText = useCallback(
+    (subjectId: string, rawText: string) => {
+      const lines = rawText
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length === 0) return;
+
+      const createdItems: UnitPlanItem[] = lines.map((line, idx) => {
+        const match = line.match(/^(?:第?(\d+)[回\.\:\s]+)?(.+?)(?:\s*[\(（](.+?)[\)）])?$/);
+        const lessonNum = match?.[1] ? `第${match[1]}回` : `第${idx + 1}回`;
+        const unitTitle = match?.[2]?.trim() || line;
+        const hoursOrDesc = match?.[3]?.trim() || '';
+
+        return {
+          id: crypto.randomUUID(),
+          subjectId,
+          order: idx + 1,
+          lessonNo: lessonNum,
+          unit: unitTitle,
+          hours: '1',
+          description: hoursOrDesc,
+          createdAt: Date.now() + idx,
+        };
+      });
+
+      setUnitPlans((prev) => {
+        const filtered = prev.filter((u) => u.subjectId !== subjectId);
+        const next = [...filtered, ...createdItems];
+        saveUnitPlansToStorage(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  return {
+    quickLinks,
+    timetable,
+    bellSchedules,
+    activeScheduleId,
+    todos,
+    subjects,
+    progressRecords,
+    unitPlans,
+    needsInitialDataPrompt: preferencesLoaded && !seeded,
+    hasLocalBackupData,
+    isMigratingOrSeeding,
+    importLocalDataToFirestore,
+    seedSampleDataToFirestore,
+    dismissInitialDataPrompt,
+    addQuickLink,
+    updateQuickLinkIcon,
+    removeQuickLink,
+    addTimetableSlot,
+    removeTimetableSlot,
+    addTimetableLink,
+    removeTimetableLink,
+    selectBellSchedule,
+    addBellSchedule,
+    removeBellSchedule,
+    updateBellSchedulePeriodTime,
+    addBellSchedulePeriod,
+    removeBellSchedulePeriod,
+    addTodo,
+    toggleTodoDone,
+    toggleTodoPin,
+    moveTodo,
+    removeTodo,
+    clearCompletedTodos,
+    addSubject,
+    updateSubjectIcon,
+    addClassToSubject,
+    removeClassFromSubject,
+    removeSubject,
+    addProgressRecord,
+    updateProgressStatus,
+    removeProgressRecord,
+    addUnitPlanItem,
+    updateUnitPlanItem,
+    removeUnitPlanItem,
+    reorderUnitPlanItems,
+    importUnitPlanPreset,
+    importUnitPlanFromText,
+  };
+}
