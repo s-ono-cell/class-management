@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { ClassCheckboxGroup } from '../lib/menuIcons';
+import { ProgressGrid } from './ProgressGrid';
 import {
   PROGRESS_STATUSES,
   PROGRESS_STATUS_META,
@@ -635,6 +636,20 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
         </div>
       </section>
 
+      {/* 進度グリッド（行=単元 × 列=クラス、セルをクリックして記録） */}
+      <ProgressGrid
+        subject={subject}
+        unitPlans={subjectUnitPlans}
+        records={subjectRecords}
+        onAddRecord={onAddRecord}
+        onRemoveRecord={onRemoveRecord}
+      />
+
+      <details className="group rounded-lg border border-slate-200 dark:border-slate-800">
+        <summary className="cursor-pointer select-none px-4 py-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+          詳細（単元計画の編集・進度メーター・記録フォーム・履歴）
+        </summary>
+        <div className="space-y-4 p-2">
       {/* 2. クラス別 単元進度メーター (サマリーカード) */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-2xs">
         <div className="px-4 py-2.5 bg-[#E6F4EA]/80 dark:bg-emerald-950/30 border-b border-[#CEEAD6]/80 dark:border-emerald-900/50 flex flex-wrap items-center justify-between gap-2">
@@ -1548,6 +1563,8 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
           )}
         </div>
       </section>
+        </div>
+      </details>
     </div>
   );
 });
