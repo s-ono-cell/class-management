@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Plus, Printer, X } from 'lucide-react';
 import type {
   ProgressStatus,
   SubjectConfig,
@@ -23,7 +23,10 @@ interface ProgressGridProps {
   onRemoveRecord: (recordId: string) => void;
 }
 
-const QUICK_NOTES = ['自習', '課題提出', '小テスト', '次回は教科書から'];
+const QUICK_NOTES = ['自習', '課題提出', '小テスト', '次回は教科書から', '考査'];
+
+// 区切り日（考査など）として赤太字で強調する備考のキーワード
+const MILESTONE_RE = /考査|期末|中間/;
 
 function plannedHours(hours?: string): number {
   const m = hours?.match(/(\d+(?:\.\d+)?)/);
@@ -55,6 +58,7 @@ export function ProgressGrid({
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [date, setDate] = useState(today());
   const [note, setNote] = useState('');
+  const tableRef = useRef<HTMLDivElement>(null);
 
   const cellMap = useMemo(() => {
     const map = new Map<string, SubjectProgressRecord[]>();
@@ -86,6 +90,34 @@ export function ProgressGrid({
     setNote('');
   };
 
+  const handlePrint = () => {
+    const html = tableRef.current?.innerHTML;
+    if (!html) return;
+    const w = window.open('', '_blank');
+    if (!w) {
+      window.alert('ポップアップがブロックされました。許可してから再度お試しください。');
+      return;
+    }
+    const doc = w.document;
+    doc.title = `${subject.name} 授業進度`;
+    const style = doc.createElement('style');
+    style.textContent =
+      '@page{size:A4 landscape;margin:8mm}body{font-family:sans-serif;font-size:10px}' +
+      'table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:2px 4px;vertical-align:top;text-align:left}' +
+      'thead th{background:#dbeafe}button,input,svg{display:none!important}.text-red-600{color:#dc2626;font-weight:700}' +
+      '.sticky{position:static}';
+    doc.head.appendChild(style);
+    const h = doc.createElement('h2');
+    h.textContent = `${subject.name} 授業進度（${new Date().toLocaleDateString('ja-JP')}）`;
+    h.style.fontSize = '14px';
+    doc.body.appendChild(h);
+    const wrap = doc.createElement('div');
+    wrap.innerHTML = html;
+    doc.body.appendChild(wrap);
+    w.focus();
+    w.print();
+  };
+
   if (unitPlans.length === 0 || subject.classes.length === 0) {
     return (
       <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-sm text-slate-500">
@@ -96,7 +128,17 @@ export function ProgressGrid({
 
   return (
     <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
-      <div className="overflow-x-auto">
+      <div className="flex justify-end px-2 py-1 border-b border-slate-200 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={handlePrint}
+          className="inline-flex items-center gap-1 rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-xs text-slate-600 dark:text-slate-300 hover:border-blue-500 cursor-pointer"
+        >
+          <Printer className="w-3.5 h-3.5" />
+          <span>印刷</span>
+        </button>
+      </div>
+      <div ref={tableRef} className="overflow-x-auto">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-blue-500 text-white">
@@ -125,6 +167,10 @@ export function ProgressGrid({
                   const list = cellMap.get(key) ?? [];
                   const total = plannedHours(plan.hours);
                   const done = list.length >= total;
+                  const rowMax = Math.max(
+                    ...subject.classes.map((c) => cellMap.get(`${plan.id}::${c}`)?.length ?? 0)
+                  );
+                  const behind = rowMax > 0 ? rowMax - list.length : 0;
                   return (
                     <td
                       key={key}
@@ -141,7 +187,13 @@ export function ProgressGrid({
                           <span className="tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                             {shortDate(r.date)}
                           </span>
-                          <span className="flex-1 text-slate-600 dark:text-slate-300 break-all">
+                          <span
+                            className={`flex-1 break-all ${
+                              MILESTONE_RE.test(r.note)
+                                ? 'text-red-600 dark:text-red-400 font-bold'
+                                : 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
                             {r.note}
                           </span>
                           <button
@@ -158,6 +210,12 @@ export function ProgressGrid({
                           </button>
                         </div>
                       ))}
+
+                      {behind > 0 && editingKey !== key && (
+                        <div className="text-[10px] text-amber-700 dark:text-amber-400">
+                          ▼ 他クラスより{behind}回遅れ
+                        </div>
+                      )}
 
                       {editingKey === key ? (
                         <div className="mt-1 space-y-1">
