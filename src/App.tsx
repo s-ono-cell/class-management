@@ -40,6 +40,7 @@ function AuthenticatedWorkspace() {
     addTimetableSlot,
     removeTimetableSlot,
     addTimetableLink,
+    updateTimetableLink,
     removeTimetableLink,
     selectBellSchedule,
     addBellSchedule,
@@ -240,6 +241,7 @@ function AuthenticatedWorkspace() {
                 onAddSlot={addTimetableSlot}
                 onRemoveSlot={removeTimetableSlot}
                 onAddLink={addTimetableLink}
+                onUpdateLink={updateTimetableLink}
                 onRemoveLink={removeTimetableLink}
                 onSelectSubjectByName={handleSelectSubjectByName}
               />
