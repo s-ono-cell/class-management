@@ -179,8 +179,8 @@ function AuthenticatedWorkspace() {
           onRemoveQuickLink={removeQuickLink}
         />
 
-        <main className="app-scroll flex-1 min-w-0 min-h-0 lg:overflow-y-auto px-4 sm:px-6 pt-4 pb-10">
-          <div className="w-full space-y-4">
+        <main className="app-scroll flex-1 min-w-0 min-h-0 lg:overflow-y-auto px-3 sm:px-4 pt-2 pb-3">
+          <div className="w-full space-y-3 lg:h-full lg:flex lg:flex-col">
             {needsInitialDataPrompt && (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg border border-[#AECBFA] dark:border-blue-800 bg-[#E8F0FE]/70 dark:bg-blue-950/30">
                 <p className="text-xs text-slate-700 dark:text-slate-200">
@@ -221,7 +221,7 @@ function AuthenticatedWorkspace() {
               </div>
             )}
 
-            <div className={isWorkspaceActive ? 'space-y-4' : 'hidden'}>
+            <div className={isWorkspaceActive ? 'space-y-2 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col' : 'hidden'}>
               <TimetableLauncher
                 isOpen={isTimetableOpen}
                 isSettingsMode={isSettingsMode}
@@ -242,9 +242,9 @@ function AuthenticatedWorkspace() {
                 onSelectSubjectByName={handleSelectSubjectByName}
               />
 
-              <div className="grid grid-cols-1 lg:grid-cols-5 gap-3 items-stretch">
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-2 items-stretch lg:flex-1 lg:min-h-0 lg:grid-rows-[minmax(0,1fr)]">
                 {/* 左ペイン：やることリスト（常時表示・月火幅に合わせる） */}
-                <div className="lg:col-span-2">
+                <div className="lg:col-span-2 lg:min-h-0">
                   <TodoPane
                     todos={todos}
                     expandAll={!isTimetableOpen}
@@ -258,7 +258,7 @@ function AuthenticatedWorkspace() {
                 </div>
 
                 {/* 右ペイン：メモ（水木金幅に合わせる） */}
-                <div className="lg:col-span-3">
+                <div className="lg:col-span-3 lg:min-h-0">
                   <MemoPane expandAll={!isTimetableOpen} />
                 </div>
               </div>

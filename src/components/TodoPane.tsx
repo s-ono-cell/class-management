@@ -55,7 +55,7 @@ export const TodoPane = React.memo(function TodoPane({
       aria-label="やることリスト"
       className="flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden h-full"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#E6F4EA]/85 dark:bg-emerald-950/30 border-b border-[#CEEAD6]/80 dark:border-emerald-900/50">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#E6F4EA]/85 dark:bg-emerald-950/30 border-b border-[#CEEAD6]/80 dark:border-emerald-900/50">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-[#0D652D] dark:text-emerald-100">
             やることリスト
@@ -128,8 +128,8 @@ export const TodoPane = React.memo(function TodoPane({
       )}
 
       <div
-        className={`flex-1 divide-y divide-slate-100 dark:divide-slate-800 ${
-          expandAll ? 'min-h-[260px]' : 'min-h-[220px] max-h-[360px] overflow-y-auto'
+        className={`flex-1 min-h-0 divide-y divide-slate-100 dark:divide-slate-800 ${
+          'min-h-[160px] max-h-[360px] lg:max-h-none lg:min-h-0 overflow-y-auto'
         }`}
       >
         {visibleTodos.length === 0 ? (
