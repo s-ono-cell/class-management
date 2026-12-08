@@ -50,6 +50,7 @@ function AuthenticatedWorkspace() {
     removeBellSchedulePeriod,
     addTodo,
     toggleTodoDone,
+    updateTodoText,
     toggleTodoPin,
     moveTodo,
     removeTodo,
@@ -254,6 +255,7 @@ function AuthenticatedWorkspace() {
                     expandAll={!isTimetableOpen}
                     onAdd={addTodo}
                     onToggleDone={toggleTodoDone}
+                    onUpdateText={updateTodoText}
                     onTogglePin={toggleTodoPin}
                     onMove={moveTodo}
                     onRemove={removeTodo}

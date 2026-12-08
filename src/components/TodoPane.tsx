@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Plus, Star, Trash2 } from 'lucide-react';
 import type { TodoItem } from '../types/workspace';
 
@@ -7,10 +7,61 @@ interface TodoPaneProps {
   expandAll?: boolean;
   onAdd: (text: string) => void;
   onToggleDone: (id: string) => void;
+  onUpdateText: (id: string, text: string) => void;
   onTogglePin: (id: string) => void;
   onMove: (id: string, direction: 'up' | 'down', visibleIds: string[]) => void;
   onRemove: (id: string) => void;
   onClearCompleted: () => void;
+}
+
+/** 常に編集できるタスク文。Enter または フォーカスを外すと保存、Esc で取り消し */
+function TodoText({
+  text,
+  done,
+  onCommit,
+}: {
+  text: string;
+  done: boolean;
+  onCommit: (next: string) => void;
+}) {
+  const [draft, setDraft] = useState(text);
+
+  useEffect(() => {
+    setDraft(text);
+  }, [text]);
+
+  const commit = () => {
+    const next = draft.trim();
+    if (!next) {
+      setDraft(text);
+      return;
+    }
+    if (next !== text) onCommit(next);
+  };
+
+  return (
+    <input
+      type="text"
+      value={draft}
+      title={draft}
+      maxLength={300}
+      aria-label="タスクを編集"
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          setDraft(text);
+          e.currentTarget.blur();
+        }
+      }}
+      className={`flex-1 min-w-0 truncate text-xs bg-transparent rounded px-1 py-0.5 -mx-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none ${
+        done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'
+      }`}
+    />
+  );
 }
 
 export const TodoPane = React.memo(function TodoPane({
@@ -18,6 +69,7 @@ export const TodoPane = React.memo(function TodoPane({
   expandAll = false,
   onAdd,
   onToggleDone,
+  onUpdateText,
   onTogglePin,
   onMove,
   onRemove,
@@ -157,16 +209,11 @@ export const TodoPane = React.memo(function TodoPane({
                 {item.done && <Check className="w-3 h-3" />}
               </button>
 
-              <span
-                title={item.text}
-                className={`flex-1 min-w-0 truncate text-xs ${
-                  item.done
-                    ? 'line-through text-slate-400 dark:text-slate-500'
-                    : 'text-slate-800 dark:text-slate-100'
-                }`}
-              >
-                {item.text}
-              </span>
+              <TodoText
+                text={item.text}
+                done={item.done}
+                onCommit={(next) => onUpdateText(item.id, next)}
+              />
 
               <div className="flex items-center gap-0.5 shrink-0">
                 <button

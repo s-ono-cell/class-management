@@ -973,6 +973,21 @@ export function useWorkspaceData() {
     [uid, todos]
   );
 
+  const updateTodoText = useCallback(
+    (id: string, text: string) => {
+      if (!uid) return;
+      const clean = sanitizeBoundedString(text, LIMITS.TODO_TEXT_MAX);
+      const target = todos.find((t) => t.id === id);
+      if (!target || !clean || clean === target.text) return;
+      const path = `users/${uid}/todos/${id}`;
+      void updateDoc(doc(db, 'users', uid, 'todos', id), {
+        text: clean,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, todos]
+  );
+
   const toggleTodoPin = useCallback(
     (id: string) => {
       if (!uid) return;
@@ -1355,6 +1370,7 @@ export function useWorkspaceData() {
     removeBellSchedulePeriod,
     addTodo,
     toggleTodoDone,
+    updateTodoText,
     toggleTodoPin,
     moveTodo,
     removeTodo,
