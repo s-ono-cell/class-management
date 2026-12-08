@@ -308,7 +308,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
       aria-label="週間時間割ランチャー"
       className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 bg-[#E8F0FE]/70 dark:bg-slate-800/60 border-b border-[#D2E3FC]/70 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#E8F0FE]/70 dark:bg-slate-800/60 border-b border-[#D2E3FC]/70 dark:border-slate-800">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             週間時間割ランチャー
@@ -399,7 +399,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
         )}
       </div>
 
-      <div className="p-3.5">
+      <div className="p-2">
         {/* 時程（時間割の時間）設定パネル */}
         {isSettingsMode && showScheduleEditor && editingSchedule && (
           <div className="mb-4 p-3.5 rounded-md border border-[#D2E3FC] dark:border-blue-900/60 bg-slate-50/80 dark:bg-slate-800/50 space-y-3">
@@ -632,14 +632,14 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
           </form>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-2">
           {WEEKDAYS.map((day) => (
             <div
               key={day}
               className="flex flex-col rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/50 overflow-hidden"
             >
               <div
-                className={`flex items-center justify-between px-2.5 py-2 ${WEEKDAY_BAND_STYLES[day].band}`}
+                className={`flex items-center justify-between px-2 py-1 ${WEEKDAY_BAND_STYLES[day].band}`}
               >
                 <span className="text-xs font-bold">{day}曜日</span>
                 <span className={`text-[11px] tabular-nums ${WEEKDAY_BAND_STYLES[day].count}`}>
@@ -647,7 +647,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                 </span>
               </div>
 
-              <div className="flex flex-col gap-2 p-2">
+              <div className="flex flex-col gap-1 p-1.5">
                 {periods.map((period) => {
                   const periodSlots = slotMapByDayAndPeriod[day][period] ?? [];
                   const cellKey = `${day}-${period}`;
@@ -663,13 +663,13 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                       <div
                         key={cellKey}
                         title={timeLabel}
-                        className={`group/empty min-h-[60px] flex flex-col rounded-md p-2.5 transition-colors ${
+                        className={`group/empty min-h-[44px] flex flex-col rounded-md p-1.5 transition-colors ${
                           isCurrentCellActive
                             ? 'border border-[#1A73E8] bg-[#E8F0FE]/90 dark:bg-blue-950/55 dark:border-blue-400 ring-2 ring-[#1A73E8]/25'
                             : 'border border-dashed border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/30'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1.5 min-h-[24px] mb-1.5">
+                        <div className="flex items-center justify-between gap-1.5 min-h-[20px] mb-0.5">
                           <div
                             className={`text-xs font-mono tabular-nums truncate ${
                               isCurrentCellActive
@@ -799,13 +799,13 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                     <div
                       key={slot.id}
                       title={timeLabel}
-                      className={`group/card min-h-[60px] flex flex-col rounded-md border p-2.5 transition-colors ${
+                      className={`group/card min-h-[44px] flex flex-col rounded-md border p-1.5 transition-colors ${
                         isCurrentCellActive
                           ? 'border-[#1A73E8] bg-[#E8F0FE]/90 dark:bg-blue-950/60 dark:border-blue-400 ring-2 ring-[#1A73E8]/25'
                           : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1.5 min-h-[24px] mb-1.5">
+                      <div className="flex items-center justify-between gap-1.5 min-h-[20px] mb-0.5">
                         <div
                           role="button"
                           tabIndex={0}

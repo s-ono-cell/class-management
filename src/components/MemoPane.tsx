@@ -62,7 +62,7 @@ export const MemoPane = React.memo(function MemoPane({ expandAll = false }: Memo
       aria-label="メモ"
       className="flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden h-full"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#E8F0FE]/70 dark:bg-blue-950/30 border-b border-[#D2E3FC]/70 dark:border-blue-900/50">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#E8F0FE]/70 dark:bg-blue-950/30 border-b border-[#D2E3FC]/70 dark:border-blue-900/50">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-[#1967D2] dark:text-blue-200">
             メモ
@@ -108,7 +108,7 @@ export const MemoPane = React.memo(function MemoPane({ expandAll = false }: Memo
       </div>
 
       {activeMemo ? (
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 min-h-0 flex flex-col">
           <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40">
             <button
               type="button"
@@ -129,14 +129,14 @@ export const MemoPane = React.memo(function MemoPane({ expandAll = false }: Memo
             onChange={(e) => updateContent(e.target.value)}
             placeholder={'1行目：タイトル\n2行目以降：メモ内容を入力...'}
             className={`flex-1 w-full p-4 text-xs leading-relaxed bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 resize-y focus:outline-none ${
-              expandAll ? 'min-h-[360px]' : 'min-h-[220px] max-h-[320px] overflow-y-auto'
+              'min-h-[160px] max-h-[320px] lg:max-h-none lg:min-h-0 overflow-y-auto'
             }`}
           />
         </div>
       ) : (
         <div
           className={`flex-1 ${
-            expandAll ? 'min-h-[260px]' : 'min-h-[220px] max-h-[360px] overflow-y-auto'
+            'min-h-[160px] max-h-[360px] lg:max-h-none lg:min-h-0 overflow-y-auto'
           }`}
         >
           {memos.length === 0 ? (
