@@ -79,6 +79,7 @@ interface TimetableLauncherProps {
   onAddSlot: (day: Weekday, period: number, subject: string) => void;
   onRemoveSlot: (slotId: string) => void;
   onAddLink: (slotId: string, label: string, url: string) => void;
+  onUpdateLink: (slotId: string, linkId: string, label: string, url: string) => void;
   onRemoveLink: (slotId: string, linkId: string) => void;
   onSelectSubjectByName?: (subjectName: string) => void;
 }
@@ -99,6 +100,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
   onAddSlot,
   onRemoveSlot,
   onAddLink,
+  onUpdateLink,
   onRemoveLink,
   onSelectSubjectByName,
 }: TimetableLauncherProps) {
@@ -114,6 +116,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
   const [addingLinkForSlot, setAddingLinkForSlot] = useState<string | null>(null);
   const [linkLabel, setLinkLabel] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
 
   const [inlineSlotKey, setInlineSlotKey] = useState<string | null>(null);
   const [inlineSubject, setInlineSubject] = useState('');
@@ -137,6 +140,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
       setShowSlotForm(false);
       setShowScheduleEditor(false);
       setAddingLinkForSlot(null);
+      setEditingLinkId(null);
       setInlineSlotKey(null);
     }
   }, [isSettingsMode]);
@@ -304,9 +308,14 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
   const handleAddLinkSubmit = (e: React.FormEvent, slotId: string) => {
     e.preventDefault();
     if (!linkLabel.trim() || !linkUrl.trim()) return;
-    onAddLink(slotId, linkLabel, linkUrl);
+    if (editingLinkId) {
+      onUpdateLink(slotId, editingLinkId, linkLabel, linkUrl);
+    } else {
+      onAddLink(slotId, linkLabel, linkUrl);
+    }
     setLinkLabel('');
     setLinkUrl('');
+    setEditingLinkId(null);
     setAddingLinkForSlot(null);
   };
 
@@ -314,13 +323,13 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
 
   return (
     <section
-      aria-label="週間時間割ランチャー"
+      aria-label="時間割"
       className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#E8F0FE]/70 dark:bg-slate-800/60 border-b border-[#D2E3FC]/70 dark:border-slate-800">
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            週間時間割ランチャー
+            時間割
           </h2>
           <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             全{slots.length}コマ
@@ -867,6 +876,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                     setAddingLinkForSlot((prev) =>
                                       prev === slot.id ? null : slot.id
                                     );
+                                    setEditingLinkId(null);
                                     setLinkLabel('');
                                     setLinkUrl('');
                                   }}
@@ -908,6 +918,15 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   title={link.label}
+                                  onClick={(e) => {
+                                    // 設定画面では、リンクをクリックすると開かずに編集フォームを表示
+                                    if (!isSettingsMode) return;
+                                    e.preventDefault();
+                                    setAddingLinkForSlot(slot.id);
+                                    setEditingLinkId(link.id);
+                                    setLinkLabel(link.label);
+                                    setLinkUrl(link.url);
+                                  }}
                                   className="min-w-0 inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 truncate"
                                 >
                                   <span className="truncate">{link.label}</span>
@@ -952,7 +971,12 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setAddingLinkForSlot(null)}
+                              onClick={() => {
+                                setAddingLinkForSlot(null);
+                                setEditingLinkId(null);
+                                setLinkLabel('');
+                                setLinkUrl('');
+                              }}
                               className="px-2 py-0.5 text-[11px] text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
                             >
                               取消
@@ -961,7 +985,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                               type="submit"
                               className="px-2.5 py-0.5 text-[11px] font-medium rounded bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
                             >
-                              追加
+                              {editingLinkId ? '保存' : '追加'}
                             </button>
                           </div>
                         </form>

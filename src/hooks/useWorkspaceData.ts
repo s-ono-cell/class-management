@@ -777,6 +777,27 @@ export function useWorkspaceData() {
     [uid, timetable]
   );
 
+  const updateTimetableLink = useCallback(
+    (slotId: string, linkId: string, label: string, url: string) => {
+      if (!uid) return;
+      const cleanLabel = sanitizeBoundedString(label, LIMITS.QUICK_LINK_LABEL_MAX);
+      if (!cleanLabel) return;
+      const target = timetable.find((s) => s.id === slotId);
+      if (!target) return;
+      const nextLinks = sanitizeTimetableLinks(
+        target.links.map((l) =>
+          l.id === linkId ? { ...l, label: cleanLabel, url: sanitizeUrl(url) } : l
+        )
+      );
+      const path = `users/${uid}/timetableSlots/${slotId}`;
+      void updateDoc(doc(db, 'users', uid, 'timetableSlots', slotId), {
+        links: nextLinks,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, timetable]
+  );
+
   const removeTimetableLink = useCallback(
     (slotId: string, linkId: string) => {
       if (!uid) return;
@@ -1324,6 +1345,7 @@ export function useWorkspaceData() {
     addTimetableSlot,
     removeTimetableSlot,
     addTimetableLink,
+    updateTimetableLink,
     removeTimetableLink,
     selectBellSchedule,
     addBellSchedule,
