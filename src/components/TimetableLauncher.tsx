@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Clock, ExternalLink, Plus, Trash2, X } from 'lucide-react';
+import { findSubjectColor, hexToRgba } from '../lib/subjectColors';
 import {
   WEEKDAYS,
   type BellSchedule,
@@ -247,6 +248,14 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
     }
     return counts;
   }, [slots]);
+
+  // 教科の色（コマの背景・左線に反映）
+  const slotColorStyle = (slotSubject: string): React.CSSProperties | undefined => {
+    const color = findSubjectColor(slotSubject, subjects);
+    return color
+      ? { backgroundColor: hexToRgba(color, 0.18), borderLeftColor: color, borderLeftWidth: 5 }
+      : undefined;
+  };
 
   const subjectClassOptions = useMemo(() => {
     const list: string[] = [];
@@ -808,6 +817,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                     <div
                       key={slot.id}
                       title={timeLabel}
+                      style={slotColorStyle(slot.subject)}
                       className={`group/card min-h-[44px] flex flex-col rounded-md border p-1.5 transition-colors ${
                         isCurrentCellActive
                           ? 'border-[#1A73E8] bg-[#E8F0FE]/90 dark:bg-blue-950/60 dark:border-blue-400 ring-2 ring-[#1A73E8]/25'

@@ -3,6 +3,7 @@ import {
   Timestamp,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   limit,
@@ -32,6 +33,7 @@ import {
   sanitizeUrl,
   sanitizeWeekday,
 } from '../lib/firestoreValidation';
+import { HEX_COLOR_RE } from '../lib/subjectColors';
 import {
   DEFAULT_BELL_SCHEDULES,
   SAMPLE_GENERAL_SETTINGS,
@@ -306,6 +308,10 @@ export function useWorkspaceData() {
                   ? data.classes.filter((c): c is string => typeof c === 'string')
                   : [],
                 icon: typeof data.icon === 'string' ? data.icon : '',
+                color:
+                  typeof data.color === 'string' && HEX_COLOR_RE.test(data.color)
+                    ? data.color
+                    : undefined,
                 createdAt: toMillis(data.createdAt),
                 order: typeof data.order === 'number' ? data.order : 0,
               };
@@ -1064,6 +1070,47 @@ export function useWorkspaceData() {
     [uid]
   );
 
+  const updateSubjectColor = useCallback(
+    (subjectId: string, color: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/subjects/${subjectId}`;
+      const ref = doc(db, 'users', uid, 'subjects', subjectId);
+      const request = HEX_COLOR_RE.test(color)
+        ? updateDoc(ref, { color, updatedAt: serverTimestamp() })
+        : updateDoc(ref, { color: deleteField(), updatedAt: serverTimestamp() });
+      void request.catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid]
+  );
+
+  const updateSubjectName = useCallback(
+    (subjectId: string, name: string) => {
+      if (!uid) return;
+      const target = subjects.find((s) => s.id === subjectId);
+      const cleanName = sanitizeBoundedString(name, LIMITS.SUBJECT_NAME_MAX);
+      if (!target || !cleanName || cleanName === target.name) return;
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', uid, 'subjects', subjectId), {
+        name: cleanName,
+        updatedAt: serverTimestamp(),
+      });
+      // 時間割のコマは「教科名＋クラス名」の文字列で教科と結びつくため、一緒に付け替える
+      timetable.forEach((slot) => {
+        if (slot.subject.startsWith(target.name)) {
+          const next = `${cleanName}${slot.subject.slice(target.name.length)}`.slice(0, 100);
+          batch.update(doc(db, 'users', uid, 'timetableSlots', slot.id), {
+            subject: next,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      });
+      void batch.commit().catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/subjects/${subjectId}`)
+      );
+    },
+    [uid, subjects, timetable]
+  );
+
   const addClassToSubject = useCallback(
     (subjectId: string, className: string) => {
       if (!uid) return;
@@ -1292,6 +1339,8 @@ export function useWorkspaceData() {
     clearCompletedTodos,
     addSubject,
     updateSubjectIcon,
+    updateSubjectColor,
+    updateSubjectName,
     addClassToSubject,
     removeClassFromSubject,
     removeSubject,

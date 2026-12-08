@@ -161,12 +161,13 @@ service cloud.firestore {
 
     function isValidSubject(data, userId) {
       return data.keys().hasAll(['ownerId', 'name', 'classes', 'order', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'classes', 'icon', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'classes', 'icon', 'color', 'order', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && isValidClassesList(data.classes)
         && (!('icon' in data) || (data.icon is string && data.icon.size() <= 40))
+        && (!('color' in data) || (data.color is string && data.color.matches('^#[0-9a-fA-F]{6}$')))
         && (data.order is int || data.order is float)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -373,6 +374,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['classes', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['icon', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['color', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
           );
         allow delete: if isVerifiedOwner(userId) && isValidId(subjectId);

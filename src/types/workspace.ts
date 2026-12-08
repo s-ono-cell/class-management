@@ -62,6 +62,7 @@ export interface SubjectConfig {
   name: string;
   classes: string[];
   icon?: string;
+  color?: string;
   createdAt: number;
 }
 
