@@ -345,6 +345,13 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                                   className={`w-4 h-4 shrink-0 ${iconOpt.colorClass}`}
                                 />
                               )}
+                              {subject.color && (
+                                <span
+                                  className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: subject.color }}
+                                  aria-hidden="true"
+                                />
+                              )}
                               <span className="truncate">{subject.name}</span>
                             </span>
                             <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500 shrink-0">

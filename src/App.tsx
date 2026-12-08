@@ -55,6 +55,8 @@ function AuthenticatedWorkspace() {
     clearCompletedTodos,
     addSubject,
     updateSubjectIcon,
+    updateSubjectColor,
+    updateSubjectName,
     addClassToSubject,
     removeClassFromSubject,
     removeSubject,
@@ -273,6 +275,8 @@ function AuthenticatedWorkspace() {
                 unitPlans={unitPlans}
                 onAddClass={addClassToSubject}
                 onRemoveClass={removeClassFromSubject}
+                onUpdateSubjectName={updateSubjectName}
+                onUpdateSubjectColor={updateSubjectColor}
                 onAddRecord={addProgressRecord}
                 onRemoveRecord={removeProgressRecord}
                 onAddUnitPlanItem={addUnitPlanItem}
