@@ -141,18 +141,18 @@ export function ProgressGrid({
           <span>印刷</span>
         </button>
       </div>
-      <div ref={tableRef} className="overflow-x-auto">
+      <div ref={tableRef} className="overflow-auto max-h-[calc(100dvh-15rem)] min-h-[16rem]">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-blue-500 text-white">
-              <th className="sticky left-0 z-10 bg-blue-500 px-2 py-1.5 text-left font-semibold min-w-[11rem]">
+              <th className="sticky left-0 top-0 z-30 bg-blue-500 px-2 py-1.5 text-left font-semibold min-w-[11rem]">
                 項目
               </th>
               {subject.classes.map((cls) => (
                 <th
                   key={cls}
-                  className={`px-2 py-1.5 font-semibold min-w-[9rem] ${
-                    cls === highlightClass ? 'bg-blue-700' : ''
+                  className={`sticky top-0 z-20 px-2 py-1.5 font-semibold min-w-[9rem] ${
+                    cls === highlightClass ? 'bg-blue-700' : 'bg-blue-500'
                   }`}
                 >
                   {cls}
@@ -304,7 +304,7 @@ export function ProgressGrid({
           </tbody>
           <tfoot>
             <tr className="bg-slate-50 dark:bg-slate-800/60 font-semibold text-slate-700 dark:text-slate-200">
-              <th className="sticky left-0 z-10 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-left">
+              <th className="sticky left-0 bottom-0 z-20 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-left">
                 進捗
               </th>
               {subject.classes.map((cls) => {
@@ -316,7 +316,7 @@ export function ProgressGrid({
                 }
                 const pct = planned > 0 ? Math.min(100, Math.round((done / planned) * 100)) : 0;
                 return (
-                  <td key={cls} className="px-2 py-1.5 border-l border-slate-200 dark:border-slate-800">
+                  <td key={cls} className="sticky bottom-0 z-10 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 border-l border-slate-200 dark:border-slate-800">
                     <span className="tabular-nums">
                       実施{done}回 / 目安{planned}時間
                     </span>

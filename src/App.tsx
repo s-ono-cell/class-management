@@ -146,7 +146,7 @@ function AuthenticatedWorkspace() {
   const userLabel = user?.displayName || user?.email || null;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F0F4F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#F0F4F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <Header
         isDark={isDark}
         onToggleDark={toggleDarkMode}
@@ -159,7 +159,7 @@ function AuthenticatedWorkspace() {
         onSignOut={signOutUser}
       />
 
-      <div className="flex-1 w-full flex flex-col lg:flex-row items-stretch">
+      <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row items-stretch">
         <SidebarMenu
           isCollapsed={!isSidebarOpen}
           onToggleCollapse={toggleSidebar}
@@ -179,7 +179,7 @@ function AuthenticatedWorkspace() {
           onRemoveQuickLink={removeQuickLink}
         />
 
-        <main className="flex-1 min-w-0 px-4 sm:px-6 py-4">
+        <main className="flex-1 min-w-0 min-h-0 lg:overflow-y-auto px-4 sm:px-6 py-4">
           <div className="w-full space-y-4">
             {needsInitialDataPrompt && (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg border border-[#AECBFA] dark:border-blue-800 bg-[#E8F0FE]/70 dark:bg-blue-950/30">
@@ -297,7 +297,7 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F0F4F9] dark:bg-slate-950 text-slate-600 dark:text-slate-300 text-sm">
+      <div className="min-h-dvh flex items-center justify-center bg-[#F0F4F9] dark:bg-slate-950 text-slate-600 dark:text-slate-300 text-sm">
         認証状態を確認しています...
       </div>
     );
