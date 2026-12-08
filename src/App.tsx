@@ -179,7 +179,7 @@ function AuthenticatedWorkspace() {
           onRemoveQuickLink={removeQuickLink}
         />
 
-        <main className="flex-1 min-w-0 min-h-0 lg:overflow-y-auto px-4 sm:px-6 py-4">
+        <main className="app-scroll flex-1 min-w-0 min-h-0 lg:overflow-y-auto px-4 sm:px-6 pt-4 pb-10">
           <div className="w-full space-y-4">
             {needsInitialDataPrompt && (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg border border-[#AECBFA] dark:border-blue-800 bg-[#E8F0FE]/70 dark:bg-blue-950/30">
