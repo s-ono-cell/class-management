@@ -636,12 +636,21 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
           {WEEKDAYS.map((day) => (
             <div
               key={day}
-              className="flex flex-col rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/50 overflow-hidden"
+              className={`flex flex-col rounded-md border bg-slate-50/90 dark:bg-slate-950/50 overflow-hidden ${
+                currentPeriodState.weekday === day
+                  ? 'border-2 border-[#1A73E8] dark:border-blue-400 shadow-md ring-2 ring-[#1A73E8]/20'
+                  : 'border-slate-200 dark:border-slate-800'
+              }`}
             >
               <div
                 className={`flex items-center justify-between px-2 py-1 ${WEEKDAY_BAND_STYLES[day].band}`}
               >
-                <span className="text-xs font-bold">{day}曜日</span>
+                <span className="text-xs font-bold">
+                  {day}曜日
+                  {currentPeriodState.weekday === day && (
+                    <span className="ml-1.5 rounded bg-[#1A73E8] px-1 py-px text-[10px] font-semibold text-white">今日</span>
+                  )}
+                </span>
                 <span className={`text-[11px] tabular-nums ${WEEKDAY_BAND_STYLES[day].count}`}>
                   {countByDay[day]}コマ
                 </span>
