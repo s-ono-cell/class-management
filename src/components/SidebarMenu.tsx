@@ -175,7 +175,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   return (
     <aside
       aria-label="左カラムメニュー"
-      className={`w-full shrink-0 bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200/90 dark:border-slate-800 pt-2 pb-3 flex flex-col justify-between lg:min-h-0 lg:overflow-y-auto ${
+      className={`w-full shrink-0 bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200/90 dark:border-slate-800 pt-2 pb-3 flex flex-col justify-between app-scroll lg:min-h-0 lg:overflow-y-auto ${
         isCollapsed ? 'lg:w-[60px] px-2' : 'lg:w-[200px] px-2.5'
       }`}
     >

@@ -141,7 +141,7 @@ export function ProgressGrid({
           <span>印刷</span>
         </button>
       </div>
-      <div ref={tableRef} className="overflow-auto max-h-[calc(100dvh-15rem)] min-h-[16rem]">
+      <div ref={tableRef} className="app-scroll overflow-auto max-h-[calc(100dvh-15rem)] min-h-[16rem]">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-blue-500 text-white">

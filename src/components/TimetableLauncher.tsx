@@ -663,7 +663,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                       <div
                         key={cellKey}
                         title={timeLabel}
-                        className={`group/empty min-h-[88px] flex flex-col rounded-md p-2.5 transition-colors ${
+                        className={`group/empty min-h-[60px] flex flex-col rounded-md p-2.5 transition-colors ${
                           isCurrentCellActive
                             ? 'border border-[#1A73E8] bg-[#E8F0FE]/90 dark:bg-blue-950/55 dark:border-blue-400 ring-2 ring-[#1A73E8]/25'
                             : 'border border-dashed border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/30'
@@ -799,7 +799,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                     <div
                       key={slot.id}
                       title={timeLabel}
-                      className={`group/card min-h-[88px] flex flex-col rounded-md border p-2.5 transition-colors ${
+                      className={`group/card min-h-[60px] flex flex-col rounded-md border p-2.5 transition-colors ${
                         isCurrentCellActive
                           ? 'border-[#1A73E8] bg-[#E8F0FE]/90 dark:bg-blue-950/60 dark:border-blue-400 ring-2 ring-[#1A73E8]/25'
                           : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900'
