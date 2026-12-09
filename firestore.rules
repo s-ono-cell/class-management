@@ -151,6 +151,34 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidStaffNote(data, userId) {
+      return data.keys().hasAll(['ownerId', 'kind', 'title', 'body', 'date', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'kind', 'title', 'body', 'date', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.kind is string && data.kind in ['meeting', 'handover']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.body is string && data.body.size() <= 20000
+        && data.date is string && (data.date == '' || data.date.matches('^\\d{4}-\\d{2}-\\d{2}$'))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffRecurring(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'month', 'period', 'note', 'lastAddedYear', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'month', 'period', 'note', 'lastAddedYear', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.category is string && data.category.size() <= 40
+        && data.month is int && data.month >= 1 && data.month <= 12
+        && data.period is string && data.period in ['early', 'mid', 'late']
+        && data.note is string && data.note.size() <= 500
+        && data.lastAddedYear is int && data.lastAddedYear >= 0 && data.lastAddedYear <= 3000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidTodo(data, userId) {
       return data.keys().hasAll(['ownerId', 'text', 'category', 'done', 'pinned', 'order', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['ownerId', 'text', 'category', 'done', 'pinned', 'order', 'createdAt', 'updatedAt'])
@@ -368,6 +396,42 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'priority', 'dueDate', 'note', 'status', 'completedAt', 'order', 'updatedAt']);
         allow delete: if isVerifiedOwner(userId) && isValidId(taskId);
+      }
+
+      match /staffNotes/{noteId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(noteId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(noteId)
+          && isValidStaffNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(noteId)
+          && isValidStaffNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'body', 'date', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(noteId);
+      }
+
+      match /staffRecurring/{recId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(recId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(recId)
+          && isValidStaffRecurring(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(recId)
+          && isValidStaffRecurring(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'month', 'period', 'note', 'lastAddedYear', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(recId);
       }
 
       match /memos/{memoId} {

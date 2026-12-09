@@ -3,6 +3,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  FileText,
+  History,
   LayoutDashboard,
   Plus,
   Smile,
@@ -42,6 +44,8 @@ interface SidebarMenuProps {
   adminCategory?: string;
   adminCounts?: Record<string, number>;
   onSelectAdminCategory?: (category: string) => void;
+  adminView?: 'board' | 'notes' | 'lastyear';
+  onSelectAdminView?: (view: 'notes' | 'lastyear') => void;
 }
 
 const EMOJI_PATTERN = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}]/u;
@@ -139,6 +143,8 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   adminCategory = 'ALL',
   adminCounts = {},
   onSelectAdminCategory,
+  adminView = 'board',
+  onSelectAdminView,
 }: SidebarMenuProps) {
   const isAdmin = mode === 'admin';
   const [isAddingSubject, setIsAddingSubject] = useState(false);
@@ -209,7 +215,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
             className={`w-full flex items-center text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
               isCollapsed ? 'justify-center px-0 py-2' : 'gap-2 px-2.5 py-2'
             } ${
-              (isAdmin ? activeNav.type !== 'timer' && adminCategory === 'ALL' : activeNav.type === 'workspace')
+              (isAdmin ? activeNav.type !== 'timer' && adminView === 'board' && adminCategory === 'ALL' : activeNav.type === 'workspace')
                 ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
                 : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
@@ -422,7 +428,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
             )}
             <ul className="space-y-1">
               {STAFF_CATEGORIES.map((c) => {
-                const selected = activeNav.type !== 'timer' && adminCategory === c.name;
+                const selected = activeNav.type !== 'timer' && adminView === 'board' && adminCategory === c.name;
                 return (
                   <li key={c.name}>
                     <button
@@ -448,6 +454,25 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                   </li>
                 );
               })}
+            </ul>
+            <ul className="mt-2 space-y-1 border-t border-slate-100 dark:border-slate-800 pt-2">
+              {([['notes', '会議・引き継ぎメモ', FileText], ['lastyear', '去年の今頃・毎年の予定', History]] as const).map(([v, label, Icon]) => (
+                <li key={v}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectAdminView?.(v)}
+                    title={label}
+                    className={`w-full flex items-center text-xs rounded-md transition-colors cursor-pointer ${isCollapsed ? 'justify-center py-2' : 'gap-2 px-2.5 py-2 text-left'} ${
+                      activeNav.type !== 'timer' && adminView === v
+                        ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {!isCollapsed && <span className="truncate">{label}</span>}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
         )}
