@@ -12,7 +12,7 @@ interface Props {
 const KIND_LABEL: Record<StaffNoteKind, string> = { meeting: '提案メモ', handover: '引き継ぎメモ' };
 const TEMPLATE: Record<StaffNoteKind, string> = {
   meeting: '■ 提案内容（何を・なぜ）\n\n■ 根拠・準備した資料\n\n■ 結果（採用 / 修正 / 見送り）と理由\n\n■ 次にやること（かんばんへ転記）\n',
-  handover: '■ 概要\n\n■ 年間の流れ\n\n■ 注意点・過去のトラブル\n\n■ 関連資料・連絡先\n',
+  handover: '■ 何をする業務か\n\n■ 時期ごとの流れ\n\n■ 注意点・資料の場所\n',
 };
 const cls = 'w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm';
 
