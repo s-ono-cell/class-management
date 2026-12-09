@@ -90,8 +90,8 @@ export function seedDemoStore(put: (path: string, data: Record<string, unknown>)
   });
 
   put(`users/${UID}/staffNotes/demo-note-1`, {
-    ownerId: UID, kind: 'meeting', title: '運営委員会（議題メモ）', date: iso(4),
-    body: '■ 議題\n1. 冬季講習の日程\n2. 学校説明会の役割分担\n\n■ 決定事項\n\n■ 持ち帰り・ToDo\n- 教務へ時間割案を確認\n', createdAt: now, updatedAt: now,
+    ownerId: UID, kind: 'meeting', title: '運営委員会 提案: 冬季講習の日程', date: iso(4),
+    body: '■ 提案内容（何を・なぜ）\n冬季講習を12/25〜27に実施したい。受験直前の補習ニーズが高いため。\n\n■ 根拠・準備した資料\n昨年度の参加率、希望調査の結果\n\n■ 結果（採用 / 修正 / 見送り）と理由\n（会議後に記入）\n\n■ 次にやること（かんばんへ転記）\n- 教務へ時間割案を確認\n', createdAt: now, updatedAt: now,
   });
   put(`users/${UID}/staffNotes/demo-note-2`, {
     ownerId: UID, kind: 'handover', title: '情報研究部 引き継ぎ', date: '',

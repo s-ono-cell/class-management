@@ -647,7 +647,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
               })}
             </ul>
             <ul className="mt-1.5 space-y-0.5 border-t border-slate-100 dark:border-slate-800 pt-1.5">
-              {([['notes', '会議・引き継ぎメモ', FileText], ['lastyear', '去年の今頃・毎年の予定', History], ['students', '生徒・保護者対応ログ', UserRound]] as const).map(([v, label, Icon]) => (
+              {([['notes', '提案・引き継ぎメモ', FileText], ['lastyear', '去年の今頃・毎年の予定', History], ['students', '生徒・保護者対応ログ', UserRound]] as const).map(([v, label, Icon]) => (
                 <li key={v}>
                   <button
                     type="button"
