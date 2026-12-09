@@ -76,21 +76,41 @@ function extractCollapsedGlyph(text: string): { isEmoji: boolean; value: string 
 
 export const FAVICON_ICON = 'favicon';
 
-function faviconUrl(url: string): string | null {
+/** ファビコンの取得元を優先順に返す（サイト自身の favicon.ico → Google → DuckDuckGo） */
+function faviconSources(url: string): string[] {
   try {
-    const host = new URL(url).hostname;
-    return host ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64` : null;
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol)) return [];
+    return [
+      `${u.origin}/favicon.ico`,
+      `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(u.origin + u.pathname)}&sz=64`,
+      `https://icons.duckduckgo.com/ip3/${u.hostname}.ico`,
+    ];
   } catch {
-    return null;
+    return [];
   }
 }
 
 function FaviconImg({ url, className }: { url: string; className?: string }) {
-  const [failed, setFailed] = useState(false);
-  const src = faviconUrl(url);
-  if (!src || failed) return <Globe className={className} />;
+  const [idx, setIdx] = useState(0);
+  const [prevUrl, setPrevUrl] = useState(url);
+  if (prevUrl !== url) {
+    setPrevUrl(url);
+    setIdx(0);
+  }
+  const sources = faviconSources(url);
+  const src = sources[idx];
+  if (!src) return <Globe className={className} />;
   return (
-    <img src={src} alt="" className={className} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    <img
+      key={src}
+      src={src}
+      alt=""
+      className={className}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setIdx((i) => i + 1)}
+    />
   );
 }
 
