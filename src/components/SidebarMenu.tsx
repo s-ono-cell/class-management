@@ -566,8 +566,8 @@ export const SidebarMenu = React.memo(function SidebarMenu({
         {isAdmin && (
           <div className="border-t border-slate-200 dark:border-slate-800 pt-2">
             {!isCollapsed && (
-              <div className="flex items-center justify-between px-2.5 py-1 mb-1.5 rounded-md bg-[#F3E8FD] dark:bg-purple-950/35 border border-purple-200/80 dark:border-purple-900/50">
-                <span className="text-[11px] font-semibold text-purple-800 dark:text-purple-200">校務カテゴリ</span>
+              <div className="flex items-center justify-between px-2.5 py-1 mb-1.5 rounded-md bg-[#FCE8E6] dark:bg-red-950/35 border border-[#F6AEA9]/80 dark:border-red-900/50">
+                <span className="text-[11px] font-semibold text-[#C5221F] dark:text-red-200">校務カテゴリ</span>
                 <span className="flex items-center gap-1">
                 <button
                   type="button"
@@ -576,8 +576,8 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                   title="すべてのカテゴリのタスクを表示"
                   className={`px-2 py-0.5 text-[11px] font-medium rounded cursor-pointer ${
                     activeNav.type !== 'timer' && adminView === 'board' && adminCategory === 'ALL'
-                      ? 'bg-purple-600 text-white'
-                      : 'text-purple-800 dark:text-purple-200 hover:bg-white/70 dark:hover:bg-slate-800'
+                      ? 'bg-[#EA4335] text-white'
+                      : 'text-[#C5221F] dark:text-red-200 hover:bg-white/70 dark:hover:bg-slate-800'
                   }`}
                 >
                   すべて
