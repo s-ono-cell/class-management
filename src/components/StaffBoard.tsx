@@ -44,6 +44,7 @@ export const StaffBoard = React.memo(function StaffBoard({
   onRemove,
 }: StaffBoardProps) {
   const [filter, setFilter] = useState<Filter>('all');
+  const [dragOver, setDragOver] = useState<StaffTaskStatus | null>(null);
   const [editing, setEditing] = useState<{ id: string | null; input: StaffTaskInput } | null>(null);
 
   const visible = useMemo(
@@ -114,15 +115,47 @@ export const StaffBoard = React.memo(function StaffBoard({
           return (
             <div
               key={col.id}
-              className="flex flex-col min-h-[8rem] rounded-md bg-slate-50 dark:bg-slate-950/40 border border-slate-200 dark:border-slate-800 lg:min-h-0"
-              style={{ borderTop: `3px solid ${col.color}` }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragOver !== col.id) setDragOver(col.id);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const id = e.dataTransfer.getData('text/plain');
+                setDragOver(null);
+                const t = tasks.find((x) => x.id === id);
+                if (t && t.status !== col.id) onMove(id, col.id);
+              }}
+              className={`flex flex-col min-h-[8rem] rounded-md border transition-colors lg:min-h-0 ${
+                dragOver === col.id
+                  ? 'border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/30'
+                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40'
+              }`}
             >
-              <div className="flex items-center justify-between px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              {/* 左から右へ流れる矢羽根ヘッダー */}
+              <div
+                className="flex items-center justify-between gap-2 py-1.5 text-xs font-bold text-white"
+                style={{
+                  backgroundColor: col.color,
+                  paddingLeft: colIdx === 0 ? 10 : 20,
+                  paddingRight: 20,
+                  clipPath:
+                    colIdx === 0
+                      ? 'polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%)'
+                      : 'polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%)',
+                  marginLeft: colIdx === 0 ? 0 : -4,
+                }}
+              >
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: col.color }} />
+                  <span className="grid h-4 w-4 place-items-center rounded-full bg-white/90 text-[10px] font-bold" style={{ color: col.color }}>
+                    {colIdx + 1}
+                  </span>
                   {col.label}
                 </span>
-                <span className="rounded-full bg-white dark:bg-slate-800 px-1.5 text-[11px] tabular-nums text-slate-500">
+                <span className="rounded-full bg-white/90 px-1.5 text-[11px] tabular-nums" style={{ color: col.color }}>
                   {items.length}
                 </span>
               </div>
@@ -135,7 +168,14 @@ export const StaffBoard = React.memo(function StaffBoard({
                   return (
                     <div
                       key={t.id}
-                      className="flex min-h-[3.4rem] overflow-hidden rounded-md border bg-white dark:bg-slate-900 text-xs shadow-2xs"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', t.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      className={`relative flex min-h-[3.4rem] cursor-grab active:cursor-grabbing overflow-hidden rounded-md border bg-white dark:bg-slate-900 text-xs transition-opacity ${
+                        t.status === 'done' ? 'opacity-60' : ''
+                      }`}
                       style={{ borderColor: `${color}66` }}
                     >
                       <span
@@ -161,7 +201,7 @@ export const StaffBoard = React.memo(function StaffBoard({
                         }
                         className="min-w-0 flex-1 px-2 py-1.5 text-left cursor-pointer"
                       >
-                        <span className="font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600">
+                        <span className={`font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600 ${t.status === 'done' ? 'line-through decoration-slate-400' : ''}`}>
                           {t.priority !== 'normal' && (
                             <span
                               className={`mr-1 rounded px-1 py-px align-middle text-[10px] font-semibold ${
@@ -208,6 +248,11 @@ export const StaffBoard = React.memo(function StaffBoard({
                           </button>
                         </span>
                       </div>
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0 left-0 h-[3px]"
+                        style={{ width: `${((colIdx + 1) / STAFF_STATUSES.length) * 100}%`, backgroundColor: col.color }}
+                      />
                     </div>
                   );
                 })}
