@@ -106,12 +106,12 @@ export const Header = React.memo(function Header({
               </button>
             ))}
           </div>
-          <div className="hidden xl:block">
+          <div className="hidden 2xl:block">
             <LiveClock />
           </div>
         </div>
 
-        <div className="hidden md:flex flex-1 min-w-0 justify-center">
+        <div className="hidden md:flex flex-1 min-w-0 justify-center overflow-hidden">
           {workMode === 'admin' ? (
             <UpcomingDeadline tasks={staffTasks} />
           ) : (
