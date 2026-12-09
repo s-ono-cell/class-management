@@ -125,14 +125,16 @@ export const Header = React.memo(function Header({
             </span>
           )}
 
-          <button
-            type="button"
-            onClick={onToggleTimetable}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-[#F8F9FA] dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#E8F0FE] hover:border-[#D2E3FC] hover:text-[#1967D2] dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <CalendarDays className="w-3.5 h-3.5" />
-            <span>{isTimetableOpen ? '時間割をたたむ' : '時間割を展開'}</span>
-          </button>
+          {workMode === 'class' && (
+            <button
+              type="button"
+              onClick={onToggleTimetable}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-[#F8F9FA] dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#E8F0FE] hover:border-[#D2E3FC] hover:text-[#1967D2] dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <CalendarDays className="w-3.5 h-3.5" />
+              <span>{isTimetableOpen ? '時間割をたたむ' : '時間割を展開'}</span>
+            </button>
+          )}
 
           <button
             type="button"
