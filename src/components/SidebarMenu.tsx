@@ -582,6 +582,30 @@ export const SidebarMenu = React.memo(function SidebarMenu({
               </div>
             )}
             <ul className="space-y-1">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onSelectAdminCategory?.('ALL')}
+                  title="すべてのタスク"
+                  className={`w-full flex items-center text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                    isCollapsed ? 'justify-center py-2' : 'gap-2 px-2.5 py-2 text-left'
+                  } ${
+                    activeNav.type !== 'timer' && adminView === 'board' && adminCategory === 'ALL'
+                      ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
+                  {!isCollapsed && (
+                    <>
+                      <span className="flex-1 min-w-0 truncate">すべてのタスク</span>
+                      <span className="text-[10px] tabular-nums text-slate-400">
+                        {Object.values(adminCounts).reduce((a, b) => a + b, 0)}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </li>
               {!isCollapsed && isSettingsMode
                 ? categories.map((c, i) => (
                     <CategoryEditRow
