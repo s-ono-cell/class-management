@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Header } from './components/Header';
 import { LoginScreen } from './components/LoginScreen';
 import { MemoPane } from './components/MemoPane';
@@ -15,7 +15,7 @@ import { useWorkspaceData } from './hooks/useWorkspaceData';
 import type { SubjectConfig } from './types/workspace';
 
 function AuthenticatedWorkspace() {
-  const { user, signOutUser } = useAuth();
+  const { user, signOutUser, isDemo } = useAuth();
   const { isDark, toggleDarkMode } = useDarkMode();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isTimetableOpen, setIsTimetableOpen] = useState(true);
@@ -170,7 +170,12 @@ function AuthenticatedWorkspace() {
   const isWorkspaceActive =
     activeNav.type === 'workspace' || (activeNav.type === 'subject' && !selectedSubject);
 
-  const userLabel = user?.displayName || user?.email || null;
+  // 体験版: 初回はサンプルデータを自動投入
+  useEffect(() => {
+    if (isDemo && needsInitialDataPrompt) void seedSampleDataToFirestore();
+  }, [isDemo, needsInitialDataPrompt, seedSampleDataToFirestore]);
+
+  const userLabel = isDemo ? '体験版（この端末のみ保存）' : user?.displayName || user?.email || null;
 
   return (
     <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#F0F4F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100">

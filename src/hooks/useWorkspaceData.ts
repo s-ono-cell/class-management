@@ -15,7 +15,7 @@ import {
   where,
   writeBatch,
   type DocumentData,
-} from 'firebase/firestore';
+} from '../lib/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { OperationType, db, handleFirestoreError } from '../lib/firebase';
 import {
