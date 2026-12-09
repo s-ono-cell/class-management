@@ -36,8 +36,21 @@ export const STAFF_CATEGORIES: { name: string; color: string }[] = [
   { name: '運営委員会・会議', color: '#64748B' },
 ];
 
-export function categoryColor(name: string): string {
-  return STAFF_CATEGORIES.find((c) => c.name === name)?.color ?? '#64748B';
+export interface StaffCategory {
+  id: string;
+  name: string;
+  color: string;
+}
+
+export const DEFAULT_STAFF_CATEGORIES: StaffCategory[] = STAFF_CATEGORIES.map((c, i) => ({
+  id: `cat-default-${i + 1}`,
+  ...c,
+}));
+
+export const CATEGORY_PALETTE = ['#EC4899', '#3B82F6', '#F59E0B', '#8B5CF6', '#64748B', '#10B981', '#EF4444', '#06B6D4'];
+
+export function categoryColor(name: string, categories: StaffCategory[] = DEFAULT_STAFF_CATEGORIES): string {
+  return categories.find((c) => c.name === name)?.color ?? '#64748B';
 }
 
 export function formatDue(due: string, today = new Date()): { label: string; days: number | null } {

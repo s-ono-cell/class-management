@@ -14,6 +14,7 @@ import { LastYearPanel } from './components/LastYearPanel';
 import { StudentLogPanel } from './components/StudentLogPanel';
 import { useStudentLogs } from './hooks/useStudentLogs';
 import type { AdminView } from './types/admin';
+import { useStaffCategories } from './hooks/useStaffCategories';
 import { useStaffExtras } from './hooks/useStaffExtras';
 import { useStaffTasks } from './hooks/useStaffTasks';
 import { useDarkMode } from './hooks/useDarkMode';
@@ -42,6 +43,22 @@ function AuthenticatedWorkspace() {
     });
   }, []);
   const { notes, recurring, saveNote, removeNote, saveRecurring, markRecurringAdded, removeRecurring } = useStaffExtras();
+  const { categories, addCategory, updateCategory, moveCategory, removeCategory } = useStaffCategories(staffTasks, recurring);
+  const handleUpdateCategory = useCallback(
+    (id: string, patch: { name?: string; color?: string }) => {
+      const old = categories.find((c) => c.id === id)?.name;
+      const applied = updateCategory(id, patch);
+      if (old && applied && applied !== old) setAdminCategory((cur) => (cur === old ? applied : cur));
+    },
+    [categories, updateCategory]
+  );
+  const handleRemoveCategory = useCallback(
+    (id: string) => {
+      const old = categories.find((c) => c.id === id)?.name;
+      if (removeCategory(id) && old) setAdminCategory((cur) => (cur === old ? 'ALL' : cur));
+    },
+    [categories, removeCategory]
+  );
   const adminCounts = useMemo(() => {
     const m: Record<string, number> = {};
     for (const t of staffTasks) if (t.status !== 'done') m[t.category] = (m[t.category] ?? 0) + 1;
@@ -244,6 +261,11 @@ function AuthenticatedWorkspace() {
           adminCategory={adminCategory}
           adminCounts={adminCounts}
           onSelectAdminCategory={selectAdminCategory}
+          categories={categories}
+          onAddCategory={addCategory}
+          onUpdateCategory={handleUpdateCategory}
+          onMoveCategory={moveCategory}
+          onRemoveCategory={handleRemoveCategory}
           adminView={adminView}
           onSelectAdminView={selectAdminView}
         />
@@ -344,6 +366,7 @@ function AuthenticatedWorkspace() {
             {isAdmin && activeNav.type !== 'timer' && adminView === 'lastyear' && (
               <LastYearPanel
                 tasks={staffTasks}
+                categories={categories}
                 recurring={recurring}
                 onAddTask={addTask}
                 onSaveRecurring={saveRecurring}
@@ -354,6 +377,7 @@ function AuthenticatedWorkspace() {
             {isAdmin && activeNav.type !== 'timer' && adminView === 'board' && (
               <StaffBoard
                 tasks={staffTasks}
+                categories={categories}
                 category={adminCategory}
                 onAdd={addTask}
                 onUpdate={updateTask}

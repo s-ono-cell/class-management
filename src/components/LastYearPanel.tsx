@@ -4,16 +4,17 @@ import type { StaffRecurringInput } from '../hooks/useStaffExtras';
 import type { StaffTaskInput } from '../hooks/useStaffTasks';
 import {
   RECUR_PERIODS,
-  STAFF_CATEGORIES,
   categoryColor,
   recurDueDate,
   type RecurPeriod,
+  type StaffCategory,
   type StaffRecurring,
   type StaffTask,
 } from '../types/admin';
 
 interface Props {
   tasks: StaffTask[];
+  categories: StaffCategory[];
   recurring: StaffRecurring[];
   onAddTask: (input: StaffTaskInput) => void;
   onSaveRecurring: (id: string | null, input: StaffRecurringInput) => void;
@@ -24,11 +25,11 @@ interface Props {
 const cls = 'rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs';
 const DAY = 86400000;
 
-export const LastYearPanel = React.memo(function LastYearPanel({ tasks, recurring, onAddTask, onSaveRecurring, onMarkAdded, onRemoveRecurring }: Props) {
+export const LastYearPanel = React.memo(function LastYearPanel({ tasks, categories, recurring, onAddTask, onSaveRecurring, onMarkAdded, onRemoveRecurring }: Props) {
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
-  const [form, setForm] = useState<StaffRecurringInput>({ title: '', category: STAFF_CATEGORIES[0].name, month, period: 'early', note: '' });
+  const [form, setForm] = useState<StaffRecurringInput>({ title: '', category: categories[0]?.name ?? '', month, period: 'early', note: '' });
 
   // 去年の今頃（前後30日）に完了したタスク
   const lastYear = useMemo(() => {
@@ -60,7 +61,7 @@ export const LastYearPanel = React.memo(function LastYearPanel({ tasks, recurrin
         ) : (
           <ul className="mt-2 space-y-1.5">
             {lastYear.map((t) => (
-              <li key={t.id} className="flex items-center gap-2 rounded border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs" style={{ borderLeft: `4px solid ${categoryColor(t.category)}` }}>
+              <li key={t.id} className="flex items-center gap-2 rounded border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs" style={{ borderLeft: `4px solid ${categoryColor(t.category, categories)}` }}>
                 <span className="tabular-nums text-slate-400">{new Date(t.completedAt!).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</span>
                 <span className="flex-1 font-semibold">{t.title}</span>
                 <button type="button" onClick={() => onAddTask({ title: t.title, category: t.category, priority: 'normal', dueDate: '', note: t.note })}
@@ -99,7 +100,7 @@ export const LastYearPanel = React.memo(function LastYearPanel({ tasks, recurrin
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <input className={`${cls} flex-1 min-w-[12rem]`} placeholder="予定名（例: 学校説明会 資料作成）" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           <select className={cls} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-            {STAFF_CATEGORIES.map((c) => <option key={c.name}>{c.name}</option>)}
+            {categories.map((c) => <option key={c.name}>{c.name}</option>)}
           </select>
           <select className={cls} value={form.month} onChange={(e) => setForm({ ...form, month: Number(e.target.value) })}>
             {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}月</option>)}
@@ -114,7 +115,7 @@ export const LastYearPanel = React.memo(function LastYearPanel({ tasks, recurrin
           {recurring.length === 0 && <li className="py-3 text-slate-400">未登録</li>}
           {recurring.map((r) => (
             <li key={r.id} className="flex items-center gap-2 py-1.5">
-              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: categoryColor(r.category) }} />
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: categoryColor(r.category, categories) }} />
               <span className="w-16 tabular-nums text-slate-500">{r.month}月{RECUR_PERIODS.find((p) => p.id === r.period)?.label}</span>
               <span className="flex-1">{r.title}</span>
               <span className="text-slate-400">{r.lastAddedYear ? `${r.lastAddedYear}年に追加` : ''}</span>

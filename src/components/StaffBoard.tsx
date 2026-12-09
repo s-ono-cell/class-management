@@ -2,17 +2,18 @@ import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Plus, Trash2, X } from 'lucide-react';
 import type { StaffTaskInput } from '../hooks/useStaffTasks';
 import {
-  STAFF_CATEGORIES,
   STAFF_PRIORITIES,
   STAFF_STATUSES,
   categoryColor,
   formatDue,
+  type StaffCategory,
   type StaffTask,
   type StaffTaskStatus,
 } from '../types/admin';
 
 interface StaffBoardProps {
   tasks: StaffTask[];
+  categories: StaffCategory[];
   category: string; // 'ALL' または カテゴリ名
   onAdd: (input: StaffTaskInput) => void;
   onUpdate: (id: string, input: StaffTaskInput) => void;
@@ -25,9 +26,9 @@ type Filter = 'all' | 'soon' | 'important';
 const inputCls =
   'w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm';
 
-const emptyInput = (category: string): StaffTaskInput => ({
+const emptyInput = (category: string, categories: StaffCategory[]): StaffTaskInput => ({
   title: '',
-  category: category !== 'ALL' ? category : STAFF_CATEGORIES[0].name,
+  category: category !== 'ALL' ? category : categories[0]?.name ?? '',
   priority: 'normal',
   dueDate: '',
   note: '',
@@ -35,6 +36,7 @@ const emptyInput = (category: string): StaffTaskInput => ({
 
 export const StaffBoard = React.memo(function StaffBoard({
   tasks,
+  categories,
   category,
   onAdd,
   onUpdate,
@@ -98,7 +100,7 @@ export const StaffBoard = React.memo(function StaffBoard({
         </div>
         <button
           type="button"
-          onClick={() => setEditing({ id: null, input: emptyInput(category) })}
+          onClick={() => setEditing({ id: null, input: emptyInput(category, categories) })}
           className="ml-auto inline-flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -129,7 +131,7 @@ export const StaffBoard = React.memo(function StaffBoard({
                   const due = formatDue(t.dueDate);
                   const overdue = t.status !== 'done' && due.days !== null && due.days < 0;
                   const near = t.status !== 'done' && due.days !== null && due.days <= 1;
-                  const color = categoryColor(t.category);
+                  const color = categoryColor(t.category, categories);
                   return (
                     <div
                       key={t.id}
@@ -266,7 +268,7 @@ export const StaffBoard = React.memo(function StaffBoard({
                     value={editing.input.category}
                     onChange={(e) => setEditing({ ...editing, input: { ...editing.input, category: e.target.value } })}
                   >
-                    {STAFF_CATEGORIES.map((c) => (
+                    {categories.map((c) => (
                       <option key={c.name} value={c.name}>{c.name}</option>
                     ))}
                   </select>

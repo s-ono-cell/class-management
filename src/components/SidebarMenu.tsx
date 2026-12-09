@@ -18,7 +18,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { MENU_ICON_OPTIONS, ClassCheckboxGroup, getMenuIconOption } from '../lib/menuIcons';
-import { STAFF_CATEGORIES, type AdminView } from '../types/admin';
+import type { AdminView, StaffCategory } from '../types/admin';
 import type { QuickLink, SubjectConfig, SubjectProgressRecord } from '../types/workspace';
 
 export type ActiveNavTarget =
@@ -49,6 +49,11 @@ interface SidebarMenuProps {
   adminCategory?: string;
   adminCounts?: Record<string, number>;
   onSelectAdminCategory?: (category: string) => void;
+  categories?: StaffCategory[];
+  onAddCategory?: () => void;
+  onUpdateCategory?: (id: string, patch: { name?: string; color?: string }) => void;
+  onMoveCategory?: (id: string, dir: -1 | 1) => void;
+  onRemoveCategory?: (id: string) => void;
   adminView?: AdminView;
   onSelectAdminView?: (view: Exclude<AdminView, 'board'>) => void;
 }
@@ -185,6 +190,72 @@ function MenuIconPicker({
   );
 }
 
+function CategoryEditRow({
+  category,
+  index,
+  total,
+  onUpdate,
+  onMove,
+  onRemove,
+}: {
+  category: StaffCategory;
+  index: number;
+  total: number;
+  onUpdate?: (id: string, patch: { name?: string; color?: string }) => void;
+  onMove?: (id: string, dir: -1 | 1) => void;
+  onRemove?: (id: string) => void;
+}) {
+  const [name, setName] = useState(category.name);
+  useEffect(() => setName(category.name), [category.name]);
+  const commit = () => {
+    if (name.trim() && name !== category.name) onUpdate?.(category.id, { name });
+    else setName(category.name);
+  };
+  const arrow =
+    'p-0.5 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-20 cursor-pointer';
+  return (
+    <li className="flex items-center gap-1">
+      <input
+        type="color"
+        value={category.color}
+        onChange={(e) => onUpdate?.(category.id, { color: e.target.value })}
+        aria-label={`${category.name}の色`}
+        className="w-5 h-5 shrink-0 rounded border-0 bg-transparent p-0 cursor-pointer"
+      />
+      <input
+        value={name}
+        maxLength={40}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) (e.target as HTMLInputElement).blur();
+        }}
+        aria-label="カテゴリ名"
+        className="flex-1 min-w-0 px-1.5 py-1 text-xs rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      />
+      <span className="flex flex-col shrink-0">
+        <button type="button" disabled={index === 0} onClick={() => onMove?.(category.id, -1)} aria-label="上へ" className={arrow}>
+          <ChevronUp className="w-3 h-3" />
+        </button>
+        <button type="button" disabled={index === total - 1} onClick={() => onMove?.(category.id, 1)} aria-label="下へ" className={arrow}>
+          <ChevronDown className="w-3 h-3" />
+        </button>
+      </span>
+      <button
+        type="button"
+        disabled={total <= 1}
+        onClick={() => {
+          if (window.confirm(`「${category.name}」を削除しますか？\n所属タスクは先頭のカテゴリに移動します。`)) onRemove?.(category.id);
+        }}
+        aria-label={`${category.name}を削除`}
+        className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-20 shrink-0 cursor-pointer"
+      >
+        <X className="w-3 h-3" />
+      </button>
+    </li>
+  );
+}
+
 export const SidebarMenu = React.memo(function SidebarMenu({
   isCollapsed,
   onToggleCollapse,
@@ -208,6 +279,11 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   adminCategory = 'ALL',
   adminCounts = {},
   onSelectAdminCategory,
+  categories = [],
+  onAddCategory,
+  onUpdateCategory,
+  onMoveCategory,
+  onRemoveCategory,
   adminView = 'board',
   onSelectAdminView,
 }: SidebarMenuProps) {
@@ -490,15 +566,38 @@ export const SidebarMenu = React.memo(function SidebarMenu({
         {isAdmin && (
           <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
             {!isCollapsed && (
-              <div className="px-2.5 py-1.5 mb-2 rounded-md bg-[#F3E8FD] dark:bg-purple-950/35 border border-purple-200/80 dark:border-purple-900/50">
+              <div className="flex items-center justify-between px-2.5 py-1.5 mb-2 rounded-md bg-[#F3E8FD] dark:bg-purple-950/35 border border-purple-200/80 dark:border-purple-900/50">
                 <span className="text-[11px] font-semibold text-purple-800 dark:text-purple-200">校務カテゴリ</span>
+                {isSettingsMode && (
+                  <button
+                    type="button"
+                    onClick={onAddCategory}
+                    title="カテゴリを追加"
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[11px] font-medium rounded text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:bg-white/70 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>追加</span>
+                  </button>
+                )}
               </div>
             )}
             <ul className="space-y-1">
-              {STAFF_CATEGORIES.map((c) => {
+              {!isCollapsed && isSettingsMode
+                ? categories.map((c, i) => (
+                    <CategoryEditRow
+                      key={c.id}
+                      category={c}
+                      index={i}
+                      total={categories.length}
+                      onUpdate={onUpdateCategory}
+                      onMove={onMoveCategory}
+                      onRemove={onRemoveCategory}
+                    />
+                  ))
+                : categories.map((c) => {
                 const selected = activeNav.type !== 'timer' && adminView === 'board' && adminCategory === c.name;
                 return (
-                  <li key={c.name}>
+                  <li key={c.id}>
                     <button
                       type="button"
                       onClick={() => onSelectAdminCategory?.(c.name)}
