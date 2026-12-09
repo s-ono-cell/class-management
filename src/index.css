@@ -41,8 +41,3 @@
   background-clip: content-box;
 }
 
-/* 生徒名を伏せる（校務モードのプライバシーマスク） */
-.privacy-on [data-private] {
-  filter: blur(7px);
-  user-select: none;
-}
