@@ -349,7 +349,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
         isCollapsed ? 'lg:w-[60px] px-2' : 'lg:w-[200px] px-2.5'
       }`}
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <nav aria-label="メインナビゲーション" className="space-y-1">
           <button
             type="button"
@@ -357,7 +357,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
             title={isAdmin ? 'トップ（全業務）' : 'トップ'}
             aria-label="トップ"
             className={`w-full flex items-center text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              isCollapsed ? 'justify-center px-0 py-2' : 'gap-2 px-2.5 py-2'
+              isCollapsed ? 'justify-center px-0 py-1.5' : 'gap-2 px-2.5 py-1.5'
             } ${
               (isAdmin ? activeNav.type !== 'timer' && adminView === 'board' && adminCategory === 'ALL' : activeNav.type === 'workspace')
                 ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
@@ -370,9 +370,9 @@ export const SidebarMenu = React.memo(function SidebarMenu({
         </nav>
 
         {!isAdmin && (
-        <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-2">
           {!isCollapsed && (
-            <div className="flex items-center justify-between px-2.5 py-1.5 mb-2 rounded-md bg-[#FEF7E0] dark:bg-amber-950/35 border border-[#FEEFC3]/80 dark:border-amber-900/50">
+            <div className="flex items-center justify-between px-2.5 py-1 mb-1.5 rounded-md bg-[#FEF7E0] dark:bg-amber-950/35 border border-[#FEEFC3]/80 dark:border-amber-900/50">
               <span className="text-[11px] font-semibold text-[#8F4E00] dark:text-amber-200">
                 教科別 授業進捗
               </span>
@@ -564,9 +564,9 @@ export const SidebarMenu = React.memo(function SidebarMenu({
         )}
 
         {isAdmin && (
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-2">
             {!isCollapsed && (
-              <div className="flex items-center justify-between px-2.5 py-1.5 mb-2 rounded-md bg-[#F3E8FD] dark:bg-purple-950/35 border border-purple-200/80 dark:border-purple-900/50">
+              <div className="flex items-center justify-between px-2.5 py-1 mb-1.5 rounded-md bg-[#F3E8FD] dark:bg-purple-950/35 border border-purple-200/80 dark:border-purple-900/50">
                 <span className="text-[11px] font-semibold text-purple-800 dark:text-purple-200">校務カテゴリ</span>
                 {isSettingsMode && (
                   <button
@@ -588,7 +588,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                   onClick={() => onSelectAdminCategory?.('ALL')}
                   title="すべてのタスク"
                   className={`w-full flex items-center text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                    isCollapsed ? 'justify-center py-2' : 'gap-2 px-2.5 py-2 text-left'
+                    isCollapsed ? 'justify-center py-1.5' : 'gap-2 px-2.5 py-1.5 text-left'
                   } ${
                     activeNav.type !== 'timer' && adminView === 'board' && adminCategory === 'ALL'
                       ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
@@ -627,7 +627,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                       onClick={() => onSelectAdminCategory?.(c.name)}
                       title={c.name}
                       className={`w-full flex items-center text-xs rounded-md transition-colors cursor-pointer ${
-                        isCollapsed ? 'justify-center py-2' : 'gap-2 px-2.5 py-2 text-left'
+                        isCollapsed ? 'justify-center py-1.5' : 'gap-2 px-2.5 py-1.5 text-left'
                       } ${
                         selected
                           ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
@@ -646,14 +646,14 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                 );
               })}
             </ul>
-            <ul className="mt-2 space-y-1 border-t border-slate-100 dark:border-slate-800 pt-2">
+            <ul className="mt-1.5 space-y-0.5 border-t border-slate-100 dark:border-slate-800 pt-1.5">
               {([['notes', '会議・引き継ぎメモ', FileText], ['lastyear', '去年の今頃・毎年の予定', History], ['students', '生徒・保護者対応ログ', UserRound]] as const).map(([v, label, Icon]) => (
                 <li key={v}>
                   <button
                     type="button"
                     onClick={() => onSelectAdminView?.(v)}
                     title={label}
-                    className={`w-full flex items-center text-xs rounded-md transition-colors cursor-pointer ${isCollapsed ? 'justify-center py-2' : 'gap-2 px-2.5 py-2 text-left'} ${
+                    className={`w-full flex items-center text-xs rounded-md transition-colors cursor-pointer ${isCollapsed ? 'justify-center py-1.5' : 'gap-2 px-2.5 py-1.5 text-left'} ${
                       activeNav.type !== 'timer' && adminView === v
                         ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -669,9 +669,9 @@ export const SidebarMenu = React.memo(function SidebarMenu({
         )}
 
         {/* クイックアクセス */}
-        <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-2">
           {!isCollapsed && (
-            <div className="flex items-center justify-between px-2.5 py-1.5 mb-2 rounded-md bg-[#E6F4EA] dark:bg-emerald-950/35 border border-[#CEEAD6]/80 dark:border-emerald-900/50">
+            <div className="flex items-center justify-between px-2.5 py-1 mb-1.5 rounded-md bg-[#E6F4EA] dark:bg-emerald-950/35 border border-[#CEEAD6]/80 dark:border-emerald-900/50">
               <span className="text-[11px] font-semibold text-[#137333] dark:text-emerald-200">
                 クイックアクセス
               </span>
@@ -806,7 +806,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                         className={`flex-1 min-w-0 flex items-center text-xs font-medium rounded-md text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors ${
                           isCollapsed
                             ? 'justify-center px-0 py-2'
-                            : 'justify-between gap-2 px-2 py-1.5'
+                            : 'justify-between gap-2 px-2 py-1'
                         }`}
                       >
                         {isCollapsed ? (
@@ -905,14 +905,14 @@ export const SidebarMenu = React.memo(function SidebarMenu({
         </div>
 
         {/* タイマー */}
-        <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-2">
           <button
             type="button"
             onClick={onSelectTimer}
             title="タイマー"
             aria-label="タイマー"
             className={`w-full flex items-center text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              isCollapsed ? 'justify-center px-0 py-2' : 'gap-2 px-2.5 py-2'
+              isCollapsed ? 'justify-center px-0 py-1.5' : 'gap-2 px-2.5 py-1.5'
             } ${
               activeNav.type === 'timer'
                 ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
