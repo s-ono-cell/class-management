@@ -1,0 +1,66 @@
+import { Timestamp } from 'firebase/firestore';
+
+const UID = 'demo-user';
+
+function iso(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** 体験版の初回データ（校務タスク・単元計画）。時間割・教科・進捗などは既存のサンプル投入で補う */
+export function seedDemoStore(put: (path: string, data: Record<string, unknown>) => void) {
+  const now = Timestamp.now();
+
+  const tasks: [string, string, string, string, number, string][] = [
+    ['担任・学級', '三者面談の日程調整表を配布', 'todo', 'important', 3, '希望日時を回収して来週中に確定'],
+    ['担任・学級', '学級通信 第5号', 'doing', 'normal', 5, ''],
+    ['校務分掌 (教務・探究)', '探究活動 中間報告会の会場確認', 'doing', 'important', 2, '体育館か視聴覚室。機材の事前確認も'],
+    ['校務分掌 (教務・探究)', '成績処理システムの入力締切', 'todo', 'urgent', 1, '全クラス分を提出'],
+    ['校務分掌 (教務・探究)', '時間割変更の周知', 'done', 'normal', -2, ''],
+    ['部活動 (情報研究部)', 'コンテスト参加申込', 'review', 'important', 6, '顧問印が必要'],
+    ['部活動 (情報研究部)', 'PC室の備品点検', 'todo', 'normal', 12, ''],
+    ['私学行事・入試広報', '学校説明会 資料のレビュー', 'review', 'urgent', 0, '広報担当へ回付'],
+    ['私学行事・入試広報', '体験授業の教材準備', 'todo', 'normal', 15, ''],
+    ['運営委員会・会議', '運営委員会 提出議題のまとめ', 'doing', 'normal', 4, ''],
+    ['運営委員会・会議', '前回議事録の確認', 'done', 'normal', -5, ''],
+  ];
+  tasks.forEach(([category, title, status, priority, off, note], i) => {
+    put(`users/${UID}/staffTasks/demo-task-${i + 1}`, {
+      ownerId: UID,
+      title,
+      category,
+      status,
+      priority,
+      dueDate: iso(off),
+      note,
+      order: i + 1,
+      ...(status === 'done' ? { completedAt: now } : {}),
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  const units: [string, string, string, string][] = [
+    ['単元1', '情報社会と私たち', '4', '情報の特性、メディアリテラシー、情報モラル'],
+    ['単元2', '情報デザイン', '6', 'ピクトグラム、Webページ、UIの考え方'],
+    ['単元3', 'データの表現と2進数', '6', '基数変換・文字コード・画像と音のデジタル化'],
+    ['単元4', 'アルゴリズムとプログラミング', '10', '順次・分岐・反復、関数、探索とソート'],
+    ['単元5', 'ネットワークとセキュリティ', '6', 'プロトコル、暗号、認証'],
+    ['単元6', 'データの活用', '8', '表計算・統計・データベースの基礎'],
+  ];
+  units.forEach(([lessonNo, unit, hours, description], i) => {
+    put(`users/${UID}/unitPlans/demo-unit-${i + 1}`, {
+      ownerId: UID,
+      subjectId: 'subj-info1',
+      order: i + 1,
+      lessonNo,
+      unit,
+      hours,
+      description,
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+}

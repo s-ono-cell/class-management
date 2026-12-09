@@ -12,7 +12,7 @@ import {
   setDoc,
   updateDoc,
   where,
-} from 'firebase/firestore';
+} from '../lib/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { OperationType, db, handleFirestoreError } from '../lib/firebase';
 import { sanitizeBoundedString } from '../lib/firestoreValidation';

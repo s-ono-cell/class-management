@@ -5,7 +5,7 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { DEMO_FLAG, DEMO_UID, doc, getDoc, isDemoMode, serverTimestamp, setDoc } from '../lib/firestore';
 import {
   OperationType,
   auth,
@@ -21,6 +21,8 @@ interface AuthContextValue {
   authError: string | null;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
+  startDemo: () => void;
+  isDemo: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -31,7 +33,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  const isDemo = isDemoMode();
+
   useEffect(() => {
+    if (isDemo) {
+      setUser({ uid: DEMO_UID, displayName: '体験版ユーザー', email: null } as User);
+      setAuthReady(true);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       if (nextUser) {
@@ -62,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthReady(true);
     });
     return unsubscribe;
-  }, []);
+  }, [isDemo]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
@@ -85,8 +94,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const startDemo = useCallback(() => {
+    localStorage.setItem(DEMO_FLAG, '1');
+    window.location.reload();
+  }, []);
+
   const signOutUser = useCallback(async () => {
     setAuthError(null);
+    if (isDemoMode()) {
+      localStorage.removeItem(DEMO_FLAG);
+      window.location.reload();
+      return;
+    }
     await signOut(auth);
   }, []);
 
@@ -99,6 +118,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authError,
         signInWithGoogle,
         signOutUser,
+        startDemo,
+        isDemo,
       }}
     >
       {children}

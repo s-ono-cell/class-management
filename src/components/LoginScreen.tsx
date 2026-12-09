@@ -1,8 +1,9 @@
-import { GraduationCap, LogIn } from 'lucide-react';
+import { FlaskConical, GraduationCap, LogIn } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { DEMO_STORE_KEY, resetDemoStore } from '../lib/firestore';
 
 export function LoginScreen() {
-  const { signInWithGoogle, isSigningIn, authError } = useAuth();
+  const { signInWithGoogle, startDemo, isSigningIn, authError } = useAuth();
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F0F4F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -51,6 +52,34 @@ export function LoginScreen() {
             <LogIn className="w-4 h-4" />
             <span>{isSigningIn ? 'ログイン中...' : 'Googleでログイン'}</span>
           </button>
+
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
+            <button
+              type="button"
+              onClick={startDemo}
+              className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium transition-colors cursor-pointer"
+            >
+              <FlaskConical className="w-4 h-4" />
+              <span>体験版を試す（ログイン不要）</span>
+            </button>
+            <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+              サンプルデータ入りで操作できます。変更内容はこのブラウザ内（ローカル）にのみ保存され、クラウドには送信されません。
+            </p>
+            {localStorage.getItem(DEMO_STORE_KEY) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('体験版の変更内容を初期状態に戻しますか？')) {
+                    resetDemoStore();
+                    window.location.reload();
+                  }
+                }}
+                className="text-[11px] text-slate-400 hover:text-rose-600 underline cursor-pointer"
+              >
+                体験版データをリセット
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
