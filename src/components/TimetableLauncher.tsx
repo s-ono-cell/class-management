@@ -360,33 +360,6 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
               );
             })}
           </div>
-
-          {/* 現在の時限・残り時間ステータス */}
-          {currentPeriodState.weekday && currentPeriodState.activePeriod !== null ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-[#AECBFA] dark:border-blue-800 text-xs font-medium text-[#1967D2] dark:text-blue-300 tabular-nums">
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {currentPeriodState.weekday}曜 {currentPeriodState.activePeriod}限（
-                {currentPeriodState.start}〜{currentPeriodState.end}）
-              </span>
-              <span className="font-mono font-bold text-[#1A73E8] dark:text-blue-200">
-                残り {formatCountdown(currentPeriodState.remainingSeconds)}
-              </span>
-            </span>
-          ) : currentPeriodState.weekday && currentPeriodState.nextPeriod ? (
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-              <Clock className="w-3 h-3" />
-              <span>
-                次の授業: {currentPeriodState.nextPeriod.period}限（
-                {currentPeriodState.nextPeriod.start}〜）
-              </span>
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-              <Clock className="w-3 h-3" />
-              <span>{currentPeriodState.weekday ? '授業時間外' : '休校日'}</span>
-            </span>
-          )}
         </div>
 
         {isSettingsMode && (

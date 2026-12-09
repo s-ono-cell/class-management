@@ -77,6 +77,8 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
           role="timer"
           aria-label={`${p.period}限 残り ${fmt(remaining)}`}
         >
+          {/* 文字の下端（ベースライン）をそろえて表示 */}
+          <div className="flex items-baseline gap-3">
           <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
             {p.period}限
             <span className="ml-1 font-normal text-slate-400">〜{p.end}</span>
@@ -92,6 +94,7 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
             <span className="font-mono text-2xl font-bold leading-none tabular-nums" style={{ color }}>
               {fmt(remaining)}
             </span>
+          </div>
           </div>
           <div className="flex flex-col" aria-hidden="true">
           <div className="flex items-end gap-[3px]">
