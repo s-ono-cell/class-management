@@ -107,7 +107,7 @@ export const TodoPane = React.memo(function TodoPane({
       aria-label="やることリスト"
       className="flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden h-full"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#E6F4EA]/85 dark:bg-emerald-950/30 border-b border-[#CEEAD6]/80 dark:border-emerald-900/50">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1 bg-[#E6F4EA]/85 dark:bg-emerald-950/30 border-b border-[#CEEAD6]/80 dark:border-emerald-900/50">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-[#0D652D] dark:text-emerald-100">
             やることリスト
@@ -150,7 +150,7 @@ export const TodoPane = React.memo(function TodoPane({
       {isAdding && (
         <form
           onSubmit={handleSubmit}
-          className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40"
+          className="flex items-center gap-2 px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40"
         >
           <input
             type="text"
@@ -192,7 +192,7 @@ export const TodoPane = React.memo(function TodoPane({
           visibleTodos.map((item, idx) => (
             <div
               key={item.id}
-              className={`group flex items-center gap-2 px-4 py-2 transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40 ${
+              className={`group flex items-center gap-2 px-4 py-1 transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40 ${
                 item.pinned ? 'bg-amber-50/40 dark:bg-amber-950/15' : ''
               }`}
             >
