@@ -9,9 +9,9 @@ interface Props {
   onRemove: (id: string) => void;
 }
 
-const KIND_LABEL: Record<StaffNoteKind, string> = { meeting: '会議アジェンダ', handover: '引き継ぎメモ' };
+const KIND_LABEL: Record<StaffNoteKind, string> = { meeting: '提案メモ', handover: '引き継ぎメモ' };
 const TEMPLATE: Record<StaffNoteKind, string> = {
-  meeting: '■ 議題\n1. \n2. \n\n■ 決定事項\n\n■ 持ち帰り・ToDo\n',
+  meeting: '■ 提案内容（何を・なぜ）\n\n■ 根拠・準備した資料\n\n■ 結果（採用 / 修正 / 見送り）と理由\n\n■ 次にやること（かんばんへ転記）\n',
   handover: '■ 概要\n\n■ 年間の流れ\n\n■ 注意点・過去のトラブル\n\n■ 関連資料・連絡先\n',
 };
 const cls = 'w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm';
@@ -45,9 +45,9 @@ export const StaffNotes = React.memo(function StaffNotes({ notes, onSave, onRemo
   return (
     <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <h2 className="text-sm font-bold">会議アジェンダ・引き継ぎメモ</h2>
+        <h2 className="text-sm font-bold">提案・引き継ぎメモ</h2>
         <div className="flex rounded-md bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
-          {([['all', 'すべて'], ['meeting', '会議'], ['handover', '引き継ぎ']] as const).map(([id, label]) => (
+          {([['all', 'すべて'], ['meeting', '提案'], ['handover', '引き継ぎ']] as const).map(([id, label]) => (
             <button key={id} type="button" onClick={() => setFilter(id)}
               className={`px-2.5 py-1 rounded cursor-pointer ${filter === id ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-300'}`}>
               {label}
@@ -74,7 +74,7 @@ export const StaffNotes = React.memo(function StaffNotes({ notes, onSave, onRemo
                   n.id === selId ? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-950/40' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}>
                 <span className={`mr-1.5 rounded px-1.5 py-px text-[10px] font-semibold ${n.kind === 'meeting' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                  {n.kind === 'meeting' ? '会議' : '引継'}
+                  {n.kind === 'meeting' ? '提案' : '引継'}
                 </span>
                 <span className="font-semibold">{n.title}</span>
                 {n.date && <span className="block mt-0.5 text-[11px] text-slate-400">{n.date}</span>}
@@ -85,9 +85,9 @@ export const StaffNotes = React.memo(function StaffNotes({ notes, onSave, onRemo
 
         <div className="flex flex-col gap-2 min-h-[18rem] md:min-h-0">
           <div className="grid grid-cols-[1fr_8rem_9rem] gap-2">
-            <input className={cls} placeholder="タイトル（例: 第3回 運営委員会）" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            <input className={cls} placeholder="タイトル（例: 運営委員会 12/20 提案: ○○）" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
             <select className={cls} value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as StaffNoteKind })}>
-              <option value="meeting">会議</option>
+              <option value="meeting">提案</option>
               <option value="handover">引き継ぎ</option>
             </select>
             <input type="date" className={cls} value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
