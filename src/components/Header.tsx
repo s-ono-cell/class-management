@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarDays, Eye, EyeOff, GraduationCap, LogOut, Moon, Settings, Sun } from 'lucide-react';
+import { CalendarDays, GraduationCap, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import type { BellSchedule } from '../types/workspace';
 import { PeriodCountdown } from './PeriodCountdown';
 import { UpcomingDeadline } from './UpcomingDeadline';
@@ -20,8 +20,6 @@ interface HeaderProps {
   workMode: 'class' | 'admin';
   onChangeWorkMode: (mode: 'class' | 'admin') => void;
   staffTasks: StaffTask[];
-  privacyMask: boolean;
-  onTogglePrivacy: () => void;
 }
 
 const LiveClock = React.memo(function LiveClock() {
@@ -71,8 +69,6 @@ export const Header = React.memo(function Header({
   workMode,
   onChangeWorkMode,
   staffTasks,
-  privacyMask,
-  onTogglePrivacy,
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 bg-white dark:bg-slate-900">
@@ -127,23 +123,6 @@ export const Header = React.memo(function Header({
             >
               {userLabel}
             </span>
-          )}
-
-          {workMode === 'admin' && (
-            <button
-              type="button"
-              onClick={onTogglePrivacy}
-              aria-pressed={privacyMask}
-              title="生徒の個人情報をぼかします"
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                privacyMask
-                  ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-900'
-                  : 'border-slate-200 dark:border-slate-700 bg-[#F8F9FA] dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
-              }`}
-            >
-              {privacyMask ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              <span>{privacyMask ? '名前を表示' : '名前を伏せる'}</span>
-            </button>
           )}
 
           <button

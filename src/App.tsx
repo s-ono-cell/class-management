@@ -35,13 +35,6 @@ function AuthenticatedWorkspace() {
   const { tasks: staffTasks, addTask, updateTask, moveTask, removeTask } = useStaffTasks();
   const [adminView, setAdminView] = useState<AdminView>('board');
   const { logs: studentLogs, saveLog, toggleFollowUp, removeLog } = useStudentLogs();
-  const [privacyMask, setPrivacyMask] = useState(() => localStorage.getItem('infodesk_privacy_mask') === '1');
-  const togglePrivacy = useCallback(() => {
-    setPrivacyMask((p) => {
-      localStorage.setItem('infodesk_privacy_mask', p ? '0' : '1');
-      return !p;
-    });
-  }, []);
   const { notes, recurring, saveNote, removeNote, saveRecurring, markRecurringAdded, removeRecurring } = useStaffExtras();
   const { categories, addCategory, updateCategory, moveCategory, removeCategory } = useStaffCategories(staffTasks, recurring);
   const handleUpdateCategory = useCallback(
@@ -217,7 +210,7 @@ function AuthenticatedWorkspace() {
   const userLabel = isDemo ? '体験版（この端末のみ保存）' : user?.displayName || user?.email || null;
 
   return (
-    <div className={`${isAdmin && privacyMask ? 'privacy-on ' : ''}min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#F0F4F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100`}>
+    <div className={`min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#F0F4F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100`}>
       <Header
         isDark={isDark}
         onToggleDark={toggleDarkMode}
@@ -233,8 +226,6 @@ function AuthenticatedWorkspace() {
         workMode={workMode}
         onChangeWorkMode={changeWorkMode}
         staffTasks={staffTasks}
-        privacyMask={privacyMask}
-        onTogglePrivacy={togglePrivacy}
       />
 
       <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row items-stretch">

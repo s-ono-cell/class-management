@@ -48,7 +48,7 @@ export const StudentLogPanel = React.memo(function StudentLogPanel({ logs, onSav
       </div>
       <p className="mb-2 flex items-start gap-1.5 rounded bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200">
         <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-px" />
-        生徒の実名は入力せず、学年・クラス・イニシャル（または出席番号）で記録してください。ヘッダーの「名前を伏せる」で画面上の個人情報をぼかせます。
+        生徒の実名は入力せず、学年・クラス・イニシャル（または出席番号）で記録してください。
       </p>
 
       <div className="app-scroll lg:flex-1 lg:min-h-0 overflow-y-auto">
@@ -66,12 +66,12 @@ export const StudentLogPanel = React.memo(function StudentLogPanel({ logs, onSav
               {list.map((l) => (
                 <tr key={l.id} className="border-b border-slate-100 dark:border-slate-800 align-top hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-2 pr-2 tabular-nums text-slate-500">{l.date.slice(5).replace('-', '/')}</td>
-                  <td className="pr-2" data-private>{[l.grade, l.className].filter(Boolean).join(' ')}</td>
-                  <td className="pr-2 font-semibold" data-private>{l.initials}</td>
+                  <td className="pr-2">{[l.grade, l.className].filter(Boolean).join(' ')}</td>
+                  <td className="pr-2 font-semibold">{l.initials}</td>
                   <td className="pr-2">{kindLabel(l.kind)}</td>
                   <td className="pr-2">
                     <button type="button" onClick={() => setEditing({ id: l.id, input: { date: l.date, grade: l.grade, className: l.className, initials: l.initials, kind: l.kind, tags: l.tags, body: l.body, followUp: l.followUp } })}
-                      className="block w-full text-left whitespace-pre-wrap cursor-pointer hover:text-indigo-600" data-private>{l.body || '（内容なし）'}</button>
+                      className="block w-full text-left whitespace-pre-wrap cursor-pointer hover:text-indigo-600">{l.body || '（内容なし）'}</button>
                     <div className="mt-1 flex flex-wrap gap-1">
                       {l.tags.map((t) => <span key={t} className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-px text-[10px] text-slate-600 dark:text-slate-300">{t}</span>)}
                     </div>
