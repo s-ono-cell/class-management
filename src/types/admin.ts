@@ -87,3 +87,27 @@ export function recurDueDate(month: number, period: RecurPeriod, year: number): 
   const p = (n: number) => String(n).padStart(2, '0');
   return `${year}-${p(month)}-${p(day)}`;
 }
+
+export type AdminView = 'board' | 'notes' | 'lastyear' | 'students';
+
+export type StudentLogKind = 'student' | 'parent' | 'other';
+export const STUDENT_LOG_KINDS: { id: StudentLogKind; label: string }[] = [
+  { id: 'student', label: '生徒対応' },
+  { id: 'parent', label: '保護者対応' },
+  { id: 'other', label: 'その他' },
+];
+export const STUDENT_LOG_TAGS = ['面談', '欠席・遅刻', '学習', '生活', '進路', '保護者連絡'];
+
+export interface StudentLog {
+  id: string;
+  date: string;
+  grade: string;
+  className: string;
+  /** 実名は入れず、イニシャルや出席番号など */
+  initials: string;
+  kind: StudentLogKind;
+  tags: string[];
+  body: string;
+  followUp: boolean;
+  createdAt: number;
+}

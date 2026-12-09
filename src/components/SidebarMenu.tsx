@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ExternalLink,
   FileText,
+  UserRound,
   History,
   LayoutDashboard,
   Plus,
@@ -14,7 +15,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { MENU_ICON_OPTIONS, ClassCheckboxGroup, getMenuIconOption } from '../lib/menuIcons';
-import { STAFF_CATEGORIES } from '../types/admin';
+import { STAFF_CATEGORIES, type AdminView } from '../types/admin';
 import type { QuickLink, SubjectConfig, SubjectProgressRecord } from '../types/workspace';
 
 export type ActiveNavTarget =
@@ -44,8 +45,8 @@ interface SidebarMenuProps {
   adminCategory?: string;
   adminCounts?: Record<string, number>;
   onSelectAdminCategory?: (category: string) => void;
-  adminView?: 'board' | 'notes' | 'lastyear';
-  onSelectAdminView?: (view: 'notes' | 'lastyear') => void;
+  adminView?: AdminView;
+  onSelectAdminView?: (view: Exclude<AdminView, 'board'>) => void;
 }
 
 const EMOJI_PATTERN = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}]/u;
@@ -456,7 +457,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
               })}
             </ul>
             <ul className="mt-2 space-y-1 border-t border-slate-100 dark:border-slate-800 pt-2">
-              {([['notes', '会議・引き継ぎメモ', FileText], ['lastyear', '去年の今頃・毎年の予定', History]] as const).map(([v, label, Icon]) => (
+              {([['notes', '会議・引き継ぎメモ', FileText], ['lastyear', '去年の今頃・毎年の予定', History], ['students', '生徒・保護者対応ログ', UserRound]] as const).map(([v, label, Icon]) => (
                 <li key={v}>
                   <button
                     type="button"

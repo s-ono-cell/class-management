@@ -179,6 +179,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidStudentLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'date', 'grade', 'className', 'initials', 'kind', 'tags', 'body', 'followUp', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'grade', 'className', 'initials', 'kind', 'tags', 'body', 'followUp', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.grade is string && data.grade.size() <= 20
+        && data.className is string && data.className.size() <= 20
+        && data.initials is string && data.initials.size() <= 20
+        && data.kind is string && data.kind in ['student', 'parent', 'other']
+        && data.tags is list && data.tags.size() <= 6
+        && data.body is string && data.body.size() <= 2000
+        && data.followUp is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidTodo(data, userId) {
       return data.keys().hasAll(['ownerId', 'text', 'category', 'done', 'pinned', 'order', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['ownerId', 'text', 'category', 'done', 'pinned', 'order', 'createdAt', 'updatedAt'])
@@ -432,6 +449,24 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'month', 'period', 'note', 'lastAddedYear', 'updatedAt']);
         allow delete: if isVerifiedOwner(userId) && isValidId(recId);
+      }
+
+      match /studentLogs/{logId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(logId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(logId)
+          && isValidStudentLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(logId)
+          && isValidStudentLog(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'grade', 'className', 'initials', 'kind', 'tags', 'body', 'followUp', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(logId);
       }
 
       match /memos/{memoId} {
