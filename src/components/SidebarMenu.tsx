@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ChevronDown,
   ChevronLeft,
+  ChevronUp,
+  Globe,
   ChevronRight,
   ExternalLink,
   FileText,
@@ -41,6 +44,7 @@ interface SidebarMenuProps {
   onUpdateQuickLinkIcon: (id: string, icon: string) => void;
   onUpdateQuickLink: (id: string, label: string, url: string) => void;
   onRemoveQuickLink: (id: string) => void;
+  onMoveQuickLink?: (id: string, dir: -1 | 1) => void;
   mode?: 'class' | 'admin';
   adminCategory?: string;
   adminCounts?: Record<string, number>;
@@ -70,12 +74,34 @@ function extractCollapsedGlyph(text: string): { isEmoji: boolean; value: string 
   return { isEmoji: false, value: graphemes[0] ?? '•' };
 }
 
+export const FAVICON_ICON = 'favicon';
+
+function faviconUrl(url: string): string | null {
+  try {
+    const host = new URL(url).hostname;
+    return host ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64` : null;
+  } catch {
+    return null;
+  }
+}
+
+function FaviconImg({ url, className }: { url: string; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  const src = faviconUrl(url);
+  if (!src || failed) return <Globe className={className} />;
+  return (
+    <img src={src} alt="" className={className} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+  );
+}
+
 function MenuIconPicker({
   value,
   onChange,
+  allowFavicon = false,
 }: {
   value: string;
   onChange: (iconId: string) => void;
+  allowFavicon?: boolean;
 }) {
   return (
     <div className="pt-1">
@@ -103,6 +129,23 @@ function MenuIconPicker({
             </button>
           );
         })}
+        {allowFavicon && (
+          <button
+            type="button"
+            onClick={() => onChange(FAVICON_ICON)}
+            title="サイトのファビコンを表示"
+            aria-label="ファビコン"
+            aria-pressed={value === FAVICON_ICON}
+            className={`col-span-4 inline-flex items-center justify-center gap-1 h-7 rounded border text-[10px] font-medium transition-colors cursor-pointer ${
+              value === FAVICON_ICON
+                ? 'border-[#1A73E8] bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
+                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Globe className="w-3 h-3" />
+            ファビコン
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onChange('')}
@@ -140,6 +183,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   onUpdateQuickLinkIcon,
   onUpdateQuickLink,
   onRemoveQuickLink,
+  onMoveQuickLink,
   mode = 'class',
   adminCategory = 'ALL',
   adminCounts = {},
@@ -528,7 +572,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                 className="w-full px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               {!editingQuickLinkId && (
-                <MenuIconPicker value={newLinkIcon} onChange={setNewLinkIcon} />
+                <MenuIconPicker value={newLinkIcon} onChange={setNewLinkIcon} allowFavicon />
               )}
               <div className="flex items-center justify-end gap-1.5 pt-0.5">
                 <button
@@ -561,8 +605,9 @@ export const SidebarMenu = React.memo(function SidebarMenu({
             )
           ) : (
             <ul className="space-y-1">
-              {quickLinks.map((link) => {
-                const iconOpt = getMenuIconOption(link.icon);
+              {quickLinks.map((link, qIdx) => {
+                const isFavicon = link.icon === FAVICON_ICON;
+                const iconOpt = isFavicon ? undefined : getMenuIconOption(link.icon);
                 const glyph = extractCollapsedGlyph(link.label);
                 const pickerKey = `link:${link.id}`;
                 const isEditingIcon = editingIconTarget === pickerKey;
@@ -586,7 +631,9 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                               : 'border-transparent hover:border-slate-200 dark:hover:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         >
-                          {iconOpt ? (
+                          {isFavicon ? (
+                            <FaviconImg url={link.url} className="w-3.5 h-3.5" />
+                          ) : iconOpt ? (
                             <iconOpt.Icon className={`w-3.5 h-3.5 ${iconOpt.colorClass}`} />
                           ) : (
                             <Smile className="w-3.5 h-3.5 text-slate-400" />
@@ -616,7 +663,9 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                         }`}
                       >
                         {isCollapsed ? (
-                          iconOpt ? (
+                          isFavicon ? (
+                            <FaviconImg url={link.url} className="w-4 h-4" />
+                          ) : iconOpt ? (
                             <iconOpt.Icon className={`w-4 h-4 ${iconOpt.colorClass}`} />
                           ) : (
                             <span
@@ -632,6 +681,9 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                         ) : (
                           <>
                             <span className="min-w-0 flex items-center gap-2">
+                              {isFavicon && !isSettingsMode && (
+                                <FaviconImg url={link.url} className="w-4 h-4 shrink-0" />
+                              )}
                               {iconOpt && !isSettingsMode && (
                                 <iconOpt.Icon
                                   className={`w-4 h-4 shrink-0 ${iconOpt.colorClass}`}
@@ -647,6 +699,31 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                           </>
                         )}
                       </a>
+
+                      {!isCollapsed && isSettingsMode && onMoveQuickLink && (
+                        <span className="flex flex-col shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onMoveQuickLink(link.id, -1)}
+                            disabled={qIdx === 0}
+                            title="上へ"
+                            aria-label={`${link.label}を上へ`}
+                            className="p-0.5 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-20 disabled:hover:text-slate-400 cursor-pointer"
+                          >
+                            <ChevronUp className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onMoveQuickLink(link.id, 1)}
+                            disabled={qIdx === quickLinks.length - 1}
+                            title="下へ"
+                            aria-label={`${link.label}を下へ`}
+                            className="p-0.5 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-20 disabled:hover:text-slate-400 cursor-pointer"
+                          >
+                            <ChevronDown className="w-3 h-3" />
+                          </button>
+                        </span>
+                      )}
 
                       {!isCollapsed && isSettingsMode && (
                         <button
@@ -664,6 +741,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                     {!isCollapsed && isSettingsMode && isEditingIcon && (
                       <div className="p-2 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70">
                         <MenuIconPicker
+                          allowFavicon
                           value={link.icon ?? ''}
                           onChange={(iconId) => {
                             onUpdateQuickLinkIcon(link.id, iconId);

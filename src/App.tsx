@@ -80,6 +80,7 @@ function AuthenticatedWorkspace() {
     addQuickLink,
     updateQuickLinkIcon,
     updateQuickLink,
+    moveQuickLink,
     removeQuickLink,
     addTimetableSlot,
     removeTimetableSlot,
@@ -238,6 +239,7 @@ function AuthenticatedWorkspace() {
           onUpdateQuickLinkIcon={updateQuickLinkIcon}
           onUpdateQuickLink={updateQuickLink}
           onRemoveQuickLink={removeQuickLink}
+          onMoveQuickLink={moveQuickLink}
           mode={workMode}
           adminCategory={adminCategory}
           adminCounts={adminCounts}

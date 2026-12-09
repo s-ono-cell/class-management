@@ -703,6 +703,27 @@ export function useWorkspaceData() {
     [uid, quickLinks]
   );
 
+  const moveQuickLink = useCallback(
+    (id: string, dir: -1 | 1) => {
+      if (!uid) return;
+      const ids = quickLinks.map((l) => l.id);
+      const i = ids.indexOf(id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      const byId = new Map(quickLinks.map((l) => [l.id, l]));
+      const batch = writeBatch(db);
+      ids.forEach((lid, idx) => {
+        if (byId.get(lid)?.order === idx) return;
+        batch.update(doc(db, 'users', uid, 'quickLinks', lid), { order: idx, updatedAt: serverTimestamp() });
+      });
+      void batch
+        .commit()
+        .catch((err) => handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/quickLinks`));
+    },
+    [uid, quickLinks]
+  );
+
   const updateQuickLinkIcon = useCallback(
     (id: string, icon: string) => {
       if (!uid) return;
@@ -1371,6 +1392,7 @@ export function useWorkspaceData() {
     dismissInitialDataPrompt,
     addQuickLink,
     updateQuickLinkIcon,
+    moveQuickLink,
     updateQuickLink,
     removeQuickLink,
     addTimetableSlot,
