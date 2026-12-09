@@ -81,13 +81,13 @@ export const Header = React.memo(function Header({
       <div className="relative w-full h-14 flex items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-5 min-w-0">
           <h1 className="inline-flex items-center gap-2 text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0">
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#1A73E8] text-white shrink-0">
+            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-md text-white shrink-0 ${workMode === 'admin' ? 'bg-[#EA4335]' : 'bg-[#1A73E8]'}`}>
               <GraduationCap className="w-4 h-4" />
             </span>
             <span>{workMode === 'admin' ? '校務ワークスペース' : '授業ワークスペース'}</span>
           </h1>
           <div className="flex rounded-md bg-slate-100 dark:bg-slate-800 p-0.5 text-xs shrink-0" role="tablist" aria-label="モード切替">
-            {([['class', '授業'], ['admin', '校務・学級']] as const).map(([id, label]) => (
+            {([['class', '授業'], ['admin', '校務']] as const).map(([id, label]) => (
               <button
                 key={id}
                 type="button"
