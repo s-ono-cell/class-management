@@ -95,7 +95,7 @@ export const Header = React.memo(function Header({
                 aria-selected={workMode === id}
                 onClick={() => onChangeWorkMode(id)}
                 className={`px-2.5 py-1 rounded whitespace-nowrap cursor-pointer ${
-                  workMode === id ? 'bg-[#1A73E8] text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                  workMode === id ? (id === 'admin' ? 'bg-[#EA4335] text-white' : 'bg-[#1A73E8] text-white') : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
                 }`}
               >
                 {label}
