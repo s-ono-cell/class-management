@@ -82,12 +82,19 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
             <span className="ml-1 font-normal text-slate-400">〜{p.end}</span>
           </div>
           <div className="flex items-baseline gap-1 whitespace-nowrap">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">経過</span>
+            <span className="font-mono text-lg font-bold leading-none tabular-nums text-slate-700 dark:text-slate-200">
+              {fmt(elapsed)}
+            </span>
+          </div>
+          <div className="flex items-baseline gap-1 whitespace-nowrap">
             <span className="text-[11px] text-slate-500 dark:text-slate-400">残り</span>
             <span className="font-mono text-2xl font-bold leading-none tabular-nums" style={{ color }}>
               {fmt(remaining)}
             </span>
           </div>
-          <div className="flex items-end gap-[3px]" aria-hidden="true">
+          <div className="flex flex-col" aria-hidden="true">
+          <div className="flex items-end gap-[3px]">
             {bars.map((bar) => (
               <span
                 key={bar.k}
@@ -99,6 +106,20 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
                 />
               </span>
             ))}
+          </div>
+          {/* 授業開始からの経過分の目盛り（10分ごと） */}
+          <div className="relative h-3 mt-0.5 text-[10px] leading-3 tabular-nums text-slate-500 dark:text-slate-400">
+            {Array.from({ length: Math.floor((total - 1) / 600) }, (_, n) => (n + 1) * 10).map((m) => (
+              <span
+                key={m}
+                className="absolute -translate-x-1/2"
+                style={{ left: `${(m * 60 / BAR_SEC) * 10 - 1.5}px` }}
+              >
+                {m}
+              </span>
+            ))}
+            <span className="absolute right-0 text-slate-400">分</span>
+          </div>
           </div>
         </div>
       );
