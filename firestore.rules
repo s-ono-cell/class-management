@@ -134,6 +134,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidStaffTask(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'category', 'status', 'priority', 'dueDate', 'note', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'status', 'priority', 'dueDate', 'note', 'order', 'completedAt', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.category is string && data.category.size() <= 40
+        && data.status is string && data.status in ['todo', 'doing', 'review', 'done']
+        && data.priority is string && data.priority in ['normal', 'important', 'urgent']
+        && data.dueDate is string && (data.dueDate == '' || data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))
+        && data.note is string && data.note.size() <= 1000
+        && (data.order is int || data.order is float)
+        && (!('completedAt' in data) || data.completedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidTodo(data, userId) {
       return data.keys().hasAll(['ownerId', 'text', 'category', 'done', 'pinned', 'order', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['ownerId', 'text', 'category', 'done', 'pinned', 'order', 'createdAt', 'updatedAt'])
@@ -333,6 +350,24 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt'])
           );
         allow delete: if isVerifiedOwner(userId) && isValidId(todoId);
+      }
+
+      match /staffTasks/{taskId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(taskId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(taskId)
+          && isValidStaffTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(taskId)
+          && isValidStaffTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'priority', 'dueDate', 'note', 'status', 'completedAt', 'order', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(taskId);
       }
 
       match /memos/{memoId} {

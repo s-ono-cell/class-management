@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { CalendarDays, GraduationCap, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import type { BellSchedule } from '../types/workspace';
 import { PeriodCountdown } from './PeriodCountdown';
+import { UpcomingDeadline } from './UpcomingDeadline';
+import type { StaffTask } from '../types/admin';
 
 interface HeaderProps {
   isDark: boolean;
@@ -15,6 +17,9 @@ interface HeaderProps {
   onSignOut?: () => void;
   bellSchedules: BellSchedule[];
   activeScheduleId: string;
+  workMode: 'class' | 'admin';
+  onChangeWorkMode: (mode: 'class' | 'admin') => void;
+  staffTasks: StaffTask[];
 }
 
 const LiveClock = React.memo(function LiveClock() {
@@ -61,6 +66,9 @@ export const Header = React.memo(function Header({
   onSignOut,
   bellSchedules,
   activeScheduleId,
+  workMode,
+  onChangeWorkMode,
+  staffTasks,
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 bg-white dark:bg-slate-900">
@@ -76,15 +84,35 @@ export const Header = React.memo(function Header({
             <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#1A73E8] text-white shrink-0">
               <GraduationCap className="w-4 h-4" />
             </span>
-            <span>授業ワークスペース</span>
+            <span>{workMode === 'admin' ? '校務ワークスペース' : '授業ワークスペース'}</span>
           </h1>
+          <div className="flex rounded-md bg-slate-100 dark:bg-slate-800 p-0.5 text-xs shrink-0" role="tablist" aria-label="モード切替">
+            {([['class', '授業'], ['admin', '校務・学級']] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={workMode === id}
+                onClick={() => onChangeWorkMode(id)}
+                className={`px-2.5 py-1 rounded whitespace-nowrap cursor-pointer ${
+                  workMode === id ? 'bg-[#1A73E8] text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="hidden sm:block">
             <LiveClock />
           </div>
         </div>
 
         <div className="hidden md:flex flex-1 min-w-0 justify-center">
-          <PeriodCountdown bellSchedules={bellSchedules} activeScheduleId={activeScheduleId} />
+          {workMode === 'admin' ? (
+            <UpcomingDeadline tasks={staffTasks} />
+          ) : (
+            <PeriodCountdown bellSchedules={bellSchedules} activeScheduleId={activeScheduleId} />
+          )}
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">

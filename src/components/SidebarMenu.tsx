@@ -12,6 +12,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { MENU_ICON_OPTIONS, ClassCheckboxGroup, getMenuIconOption } from '../lib/menuIcons';
+import { STAFF_CATEGORIES } from '../types/admin';
 import type { QuickLink, SubjectConfig, SubjectProgressRecord } from '../types/workspace';
 
 export type ActiveNavTarget =
@@ -37,6 +38,10 @@ interface SidebarMenuProps {
   onUpdateQuickLinkIcon: (id: string, icon: string) => void;
   onUpdateQuickLink: (id: string, label: string, url: string) => void;
   onRemoveQuickLink: (id: string) => void;
+  mode?: 'class' | 'admin';
+  adminCategory?: string;
+  adminCounts?: Record<string, number>;
+  onSelectAdminCategory?: (category: string) => void;
 }
 
 const EMOJI_PATTERN = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{2600}-\u{27BF}]/u;
@@ -130,7 +135,12 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   onUpdateQuickLinkIcon,
   onUpdateQuickLink,
   onRemoveQuickLink,
+  mode = 'class',
+  adminCategory = 'ALL',
+  adminCounts = {},
+  onSelectAdminCategory,
 }: SidebarMenuProps) {
+  const isAdmin = mode === 'admin';
   const [isAddingSubject, setIsAddingSubject] = useState(false);
   const [newName, setNewName] = useState('');
   const [newClasses, setNewClasses] = useState<string[]>(['A', 'B', 'C', 'D', 'E', 'F']);
@@ -193,23 +203,23 @@ export const SidebarMenu = React.memo(function SidebarMenu({
         <nav aria-label="メインナビゲーション" className="space-y-1">
           <button
             type="button"
-            onClick={onSelectWorkspace}
-            title="トップ"
+            onClick={isAdmin ? () => onSelectAdminCategory?.('ALL') : onSelectWorkspace}
+            title={isAdmin ? 'トップ（全業務）' : 'トップ'}
             aria-label="トップ"
             className={`w-full flex items-center text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
               isCollapsed ? 'justify-center px-0 py-2' : 'gap-2 px-2.5 py-2'
             } ${
-              activeNav.type === 'workspace'
+              (isAdmin ? activeNav.type !== 'timer' && adminCategory === 'ALL' : activeNav.type === 'workspace')
                 ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
                 : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             <LayoutDashboard className="w-4 h-4 shrink-0" />
-            {!isCollapsed && <span>トップ</span>}
+            {!isCollapsed && <span>{isAdmin ? 'トップ（全業務）' : 'トップ'}</span>}
           </button>
         </nav>
 
-        {/* 教科別 授業進捗 */}
+        {!isAdmin && (
         <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
           {!isCollapsed && (
             <div className="flex items-center justify-between px-2.5 py-1.5 mb-2 rounded-md bg-[#FEF7E0] dark:bg-amber-950/35 border border-[#FEEFC3]/80 dark:border-amber-900/50">
@@ -401,6 +411,46 @@ export const SidebarMenu = React.memo(function SidebarMenu({
             </ul>
           )}
         </div>
+        )}
+
+        {isAdmin && (
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
+            {!isCollapsed && (
+              <div className="px-2.5 py-1.5 mb-2 rounded-md bg-[#F3E8FD] dark:bg-purple-950/35 border border-purple-200/80 dark:border-purple-900/50">
+                <span className="text-[11px] font-semibold text-purple-800 dark:text-purple-200">校務カテゴリ</span>
+              </div>
+            )}
+            <ul className="space-y-1">
+              {STAFF_CATEGORIES.map((c) => {
+                const selected = activeNav.type !== 'timer' && adminCategory === c.name;
+                return (
+                  <li key={c.name}>
+                    <button
+                      type="button"
+                      onClick={() => onSelectAdminCategory?.(c.name)}
+                      title={c.name}
+                      className={`w-full flex items-center text-xs rounded-md transition-colors cursor-pointer ${
+                        isCollapsed ? 'justify-center py-2' : 'gap-2 px-2.5 py-2 text-left'
+                      } ${
+                        selected
+                          ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                      {!isCollapsed && (
+                        <>
+                          <span className="flex-1 min-w-0 truncate">{c.name}</span>
+                          <span className="text-[10px] tabular-nums text-slate-400">{adminCounts[c.name] ?? 0}</span>
+                        </>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
 
         {/* クイックアクセス */}
         <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
