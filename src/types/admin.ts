@@ -51,3 +51,39 @@ export function formatDue(due: string, today = new Date()): { label: string; day
   if (days === 1) return { label: '明日', days };
   return { label: `${m}/${d}(${wd})`, days };
 }
+
+export type StaffNoteKind = 'meeting' | 'handover';
+export interface StaffNote {
+  id: string;
+  kind: StaffNoteKind;
+  title: string;
+  body: string;
+  /** 会議日など YYYY-MM-DD。なしは空文字 */
+  date: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type RecurPeriod = 'early' | 'mid' | 'late';
+export const RECUR_PERIODS: { id: RecurPeriod; label: string }[] = [
+  { id: 'early', label: '上旬' },
+  { id: 'mid', label: '中旬' },
+  { id: 'late', label: '下旬' },
+];
+export interface StaffRecurring {
+  id: string;
+  title: string;
+  category: string;
+  month: number;
+  period: RecurPeriod;
+  note: string;
+  /** 今年分を校務タスクへ追加済みの年（未追加は 0） */
+  lastAddedYear: number;
+}
+
+/** 毎年の予定 → 指定年の期限日 (YYYY-MM-DD)。上旬=10日 / 中旬=20日 / 下旬=月末 */
+export function recurDueDate(month: number, period: RecurPeriod, year: number): string {
+  const day = period === 'early' ? 10 : period === 'mid' ? 20 : new Date(year, month, 0).getDate();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${year}-${p(month)}-${p(day)}`;
+}

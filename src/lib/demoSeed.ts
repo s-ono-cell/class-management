@@ -63,4 +63,38 @@ export function seedDemoStore(put: (path: string, data: Record<string, unknown>)
       updatedAt: now,
     });
   });
+
+  // 去年の今頃に完了したタスク（「去年の今頃」の表示用）
+  const ly = new Date();
+  ly.setFullYear(ly.getFullYear() - 1);
+  ly.setDate(ly.getDate() + 3);
+  const lyTs = Timestamp.fromMillis(ly.getTime());
+  [['校務分掌 (教務・探究)', '期末考査の問題原稿 提出'], ['担任・学級', '冬休みの課題・連絡プリント配布']].forEach(([category, title], i) => {
+    put(`users/${UID}/staffTasks/demo-lastyear-${i + 1}`, {
+      ownerId: UID, title, category, status: 'done', priority: 'normal', dueDate: '', note: '',
+      order: 100 + i, completedAt: lyTs, createdAt: lyTs, updatedAt: lyTs,
+    });
+  });
+
+  const m = new Date().getMonth() + 1;
+  const recs: [string, string, number, string][] = [
+    ['学校説明会 資料作成', '私学行事・入試広報', m, 'mid'],
+    ['三者面談の準備', '担任・学級', m === 12 ? 1 : m + 1, 'early'],
+    ['探究 年度末発表会', '校務分掌 (教務・探究)', 2, 'late'],
+    ['入試広報 体験授業', '私学行事・入試広報', 8, 'mid'],
+  ];
+  recs.forEach(([title, category, month, period], i) => {
+    put(`users/${UID}/staffRecurring/demo-rec-${i + 1}`, {
+      ownerId: UID, title, category, month, period, note: '', lastAddedYear: 0, createdAt: now, updatedAt: now,
+    });
+  });
+
+  put(`users/${UID}/staffNotes/demo-note-1`, {
+    ownerId: UID, kind: 'meeting', title: '運営委員会（議題メモ）', date: iso(4),
+    body: '■ 議題\n1. 冬季講習の日程\n2. 学校説明会の役割分担\n\n■ 決定事項\n\n■ 持ち帰り・ToDo\n- 教務へ時間割案を確認\n', createdAt: now, updatedAt: now,
+  });
+  put(`users/${UID}/staffNotes/demo-note-2`, {
+    ownerId: UID, kind: 'handover', title: '情報研究部 引き継ぎ', date: '',
+    body: '■ 概要\n週2回活動。PC室を使用。\n\n■ 年間の流れ\n- 6月 コンテスト申込\n- 11月 文化祭展示\n\n■ 注意点\n- PC室の鍵は職員室で貸出\n', createdAt: now, updatedAt: now,
+  });
 }

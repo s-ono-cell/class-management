@@ -9,6 +9,9 @@ import { TimetableLauncher } from './components/TimetableLauncher';
 import { TodoPane } from './components/TodoPane';
 import { useAuth } from './contexts/AuthContext';
 import { StaffBoard } from './components/StaffBoard';
+import { StaffNotes } from './components/StaffNotes';
+import { LastYearPanel } from './components/LastYearPanel';
+import { useStaffExtras } from './hooks/useStaffExtras';
 import { useStaffTasks } from './hooks/useStaffTasks';
 import { useDarkMode } from './hooks/useDarkMode';
 import { useWorkspaceData } from './hooks/useWorkspaceData';
@@ -26,6 +29,8 @@ function AuthenticatedWorkspace() {
   );
   const [adminCategory, setAdminCategory] = useState('ALL');
   const { tasks: staffTasks, addTask, updateTask, moveTask, removeTask } = useStaffTasks();
+  const [adminView, setAdminView] = useState<'board' | 'notes' | 'lastyear'>('board');
+  const { notes, recurring, saveNote, removeNote, saveRecurring, markRecurringAdded, removeRecurring } = useStaffExtras();
   const adminCounts = useMemo(() => {
     const m: Record<string, number> = {};
     for (const t of staffTasks) if (t.status !== 'done') m[t.category] = (m[t.category] ?? 0) + 1;
@@ -38,6 +43,11 @@ function AuthenticatedWorkspace() {
   }, []);
   const selectAdminCategory = useCallback((c: string) => {
     setAdminCategory(c);
+    setAdminView('board');
+    setActiveNav({ type: 'workspace' });
+  }, []);
+  const selectAdminView = useCallback((v: 'notes' | 'lastyear') => {
+    setAdminView(v);
     setActiveNav({ type: 'workspace' });
   }, []);
   const isAdmin = workMode === 'admin';
@@ -219,6 +229,8 @@ function AuthenticatedWorkspace() {
           adminCategory={adminCategory}
           adminCounts={adminCounts}
           onSelectAdminCategory={selectAdminCategory}
+          adminView={adminView}
+          onSelectAdminView={selectAdminView}
         />
 
         <main className="app-scroll flex-1 min-w-0 min-h-0 lg:overflow-y-auto px-3 sm:px-4 pt-2 pb-3">
@@ -308,7 +320,20 @@ function AuthenticatedWorkspace() {
               </div>
             </div>
 
-            {isAdmin && activeNav.type !== 'timer' && (
+            {isAdmin && activeNav.type !== 'timer' && adminView === 'notes' && (
+              <StaffNotes notes={notes} onSave={saveNote} onRemove={removeNote} />
+            )}
+            {isAdmin && activeNav.type !== 'timer' && adminView === 'lastyear' && (
+              <LastYearPanel
+                tasks={staffTasks}
+                recurring={recurring}
+                onAddTask={addTask}
+                onSaveRecurring={saveRecurring}
+                onMarkAdded={markRecurringAdded}
+                onRemoveRecurring={removeRecurring}
+              />
+            )}
+            {isAdmin && activeNav.type !== 'timer' && adminView === 'board' && (
               <StaffBoard
                 tasks={staffTasks}
                 category={adminCategory}
