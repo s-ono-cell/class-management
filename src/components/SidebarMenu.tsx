@@ -568,44 +568,35 @@ export const SidebarMenu = React.memo(function SidebarMenu({
             {!isCollapsed && (
               <div className="flex items-center justify-between px-2.5 py-1 mb-1.5 rounded-md bg-[#F3E8FD] dark:bg-purple-950/35 border border-purple-200/80 dark:border-purple-900/50">
                 <span className="text-[11px] font-semibold text-purple-800 dark:text-purple-200">校務カテゴリ</span>
+                <span className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => onSelectAdminCategory?.('ALL')}
+                  aria-pressed={activeNav.type !== 'timer' && adminView === 'board' && adminCategory === 'ALL'}
+                  title="すべてのカテゴリのタスクを表示"
+                  className={`px-2 py-0.5 text-[11px] font-medium rounded cursor-pointer ${
+                    activeNav.type !== 'timer' && adminView === 'board' && adminCategory === 'ALL'
+                      ? 'bg-purple-600 text-white'
+                      : 'text-purple-800 dark:text-purple-200 hover:bg-white/70 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  すべて
+                </button>
                 {isSettingsMode && (
                   <button
                     type="button"
                     onClick={onAddCategory}
                     title="カテゴリを追加"
-                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[11px] font-medium rounded text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:bg-white/70 dark:hover:bg-slate-800 cursor-pointer"
+                    aria-label="カテゴリを追加"
+                    className="inline-flex items-center px-1 py-0.5 text-[11px] font-medium rounded text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:bg-white/70 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>追加</span>
                   </button>
                 )}
+                </span>
               </div>
             )}
             <ul className="space-y-1">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onSelectAdminCategory?.('ALL')}
-                  title="すべてのタスク"
-                  className={`w-full flex items-center text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                    isCollapsed ? 'justify-center py-1.5' : 'gap-2 px-2.5 py-1.5 text-left'
-                  } ${
-                    activeNav.type !== 'timer' && adminView === 'board' && adminCategory === 'ALL'
-                      ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-                  {!isCollapsed && (
-                    <>
-                      <span className="flex-1 min-w-0 truncate">すべてのタスク</span>
-                      <span className="text-[10px] tabular-nums text-slate-400">
-                        {Object.values(adminCounts).reduce((a, b) => a + b, 0)}
-                      </span>
-                    </>
-                  )}
-                </button>
-              </li>
               {!isCollapsed && isSettingsMode
                 ? categories.map((c, i) => (
                     <CategoryEditRow
