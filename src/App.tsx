@@ -8,6 +8,8 @@ import { TimerView } from './components/TimerView';
 import { TimetableLauncher } from './components/TimetableLauncher';
 import { TodoPane } from './components/TodoPane';
 import { useAuth } from './contexts/AuthContext';
+import { StaffBoard } from './components/StaffBoard';
+import { useStaffTasks } from './hooks/useStaffTasks';
 import { useDarkMode } from './hooks/useDarkMode';
 import { useWorkspaceData } from './hooks/useWorkspaceData';
 import type { SubjectConfig } from './types/workspace';
@@ -19,6 +21,26 @@ function AuthenticatedWorkspace() {
   const [isTimetableOpen, setIsTimetableOpen] = useState(true);
   const [isSettingsMode, setIsSettingsMode] = useState(false);
   const [activeNav, setActiveNav] = useState<ActiveNavTarget>({ type: 'workspace' });
+  const [workMode, setWorkMode] = useState<'class' | 'admin'>(() =>
+    localStorage.getItem('infodesk_work_mode') === 'admin' ? 'admin' : 'class'
+  );
+  const [adminCategory, setAdminCategory] = useState('ALL');
+  const { tasks: staffTasks, addTask, updateTask, moveTask, removeTask } = useStaffTasks();
+  const adminCounts = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const t of staffTasks) if (t.status !== 'done') m[t.category] = (m[t.category] ?? 0) + 1;
+    return m;
+  }, [staffTasks]);
+  const changeWorkMode = useCallback((mode: 'class' | 'admin') => {
+    setWorkMode(mode);
+    localStorage.setItem('infodesk_work_mode', mode);
+    setActiveNav({ type: 'workspace' });
+  }, []);
+  const selectAdminCategory = useCallback((c: string) => {
+    setAdminCategory(c);
+    setActiveNav({ type: 'workspace' });
+  }, []);
+  const isAdmin = workMode === 'admin';
 
   const {
     quickLinks,
@@ -164,6 +186,9 @@ function AuthenticatedWorkspace() {
         onSignOut={signOutUser}
         bellSchedules={bellSchedules}
         activeScheduleId={activeScheduleId}
+        workMode={workMode}
+        onChangeWorkMode={changeWorkMode}
+        staffTasks={staffTasks}
       />
 
       <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row items-stretch">
@@ -185,11 +210,15 @@ function AuthenticatedWorkspace() {
           onUpdateQuickLinkIcon={updateQuickLinkIcon}
           onUpdateQuickLink={updateQuickLink}
           onRemoveQuickLink={removeQuickLink}
+          mode={workMode}
+          adminCategory={adminCategory}
+          adminCounts={adminCounts}
+          onSelectAdminCategory={selectAdminCategory}
         />
 
         <main className="app-scroll flex-1 min-w-0 min-h-0 lg:overflow-y-auto px-3 sm:px-4 pt-2 pb-3">
           <div className="w-full space-y-3 lg:h-full lg:flex lg:flex-col">
-            {needsInitialDataPrompt && (
+            {!isAdmin && needsInitialDataPrompt && (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg border border-[#AECBFA] dark:border-blue-800 bg-[#E8F0FE]/70 dark:bg-blue-950/30">
                 <p className="text-xs text-slate-700 dark:text-slate-200">
                   Firebaseワークスペースの初期データを読み込みますか？（いつでも設定から編集できます）
@@ -229,7 +258,7 @@ function AuthenticatedWorkspace() {
               </div>
             )}
 
-            <div className={isWorkspaceActive ? 'space-y-2 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col' : 'hidden'}>
+            <div className={isWorkspaceActive && !isAdmin ? 'space-y-2 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col' : 'hidden'}>
               <TimetableLauncher
                 isOpen={isTimetableOpen}
                 isSettingsMode={isSettingsMode}
@@ -274,7 +303,18 @@ function AuthenticatedWorkspace() {
               </div>
             </div>
 
-            {selectedSubject && activeNav.type === 'subject' && (
+            {isAdmin && activeNav.type !== 'timer' && (
+              <StaffBoard
+                tasks={staffTasks}
+                category={adminCategory}
+                onAdd={addTask}
+                onUpdate={updateTask}
+                onMove={moveTask}
+                onRemove={removeTask}
+              />
+            )}
+
+            {!isAdmin && selectedSubject && activeNav.type === 'subject' && (
               <SubjectProgressView
                 isSettingsMode={isSettingsMode}
                 subject={selectedSubject}

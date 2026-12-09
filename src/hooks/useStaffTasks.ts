@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Timestamp,
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { useAuth } from '../contexts/AuthContext';
+import { OperationType, db, handleFirestoreError } from '../lib/firebase';
+import { sanitizeBoundedString } from '../lib/firestoreValidation';
+import {
+  STAFF_CATEGORIES,
+  type StaffTask,
+  type StaffTaskPriority,
+  type StaffTaskStatus,
+} from '../types/admin';
+
+const STATUSES: StaffTaskStatus[] = ['todo', 'doing', 'review', 'done'];
+const PRIORITIES: StaffTaskPriority[] = ['normal', 'important', 'urgent'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface StaffTaskInput {
+  title: string;
+  category: string;
+  priority: StaffTaskPriority;
+  dueDate: string;
+  note: string;
+}
+
+function toMillis(val: unknown): number {
+  if (val instanceof Timestamp) return val.toMillis();
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  return Date.now();
+}
+
+function clean(input: StaffTaskInput) {
+  return {
+    title: sanitizeBoundedString(input.title, 200),
+    category: sanitizeBoundedString(input.category, 40) || STAFF_CATEGORIES[0].name,
+    priority: PRIORITIES.includes(input.priority) ? input.priority : 'normal',
+    dueDate: DATE_RE.test(input.dueDate) ? input.dueDate : '',
+    note: sanitizeBoundedString(input.note, 1000),
+  };
+}
+
+export function useStaffTasks() {
+  const { user, authReady } = useAuth();
+  const uid = user?.uid ?? null;
+  const [tasks, setTasks] = useState<StaffTask[]>([]);
+
+  useEffect(() => {
+    if (!authReady || !uid) {
+      setTasks([]);
+      return;
+    }
+    const path = `users/${uid}/staffTasks`;
+    return onSnapshot(
+      query(collection(db, path), where('ownerId', '==', uid), limit(500)),
+      (snap) => {
+        const list: StaffTask[] = snap.docs
+          .map((d) => {
+            const data = d.data({ serverTimestamps: 'estimate' });
+            const status = STATUSES.includes(data.status) ? data.status : 'todo';
+            const priority = PRIORITIES.includes(data.priority) ? data.priority : 'normal';
+            return {
+              id: d.id,
+              title: typeof data.title === 'string' ? data.title : '',
+              category: typeof data.category === 'string' ? data.category : '',
+              status,
+              priority,
+              dueDate: typeof data.dueDate === 'string' ? data.dueDate : '',
+              note: typeof data.note === 'string' ? data.note : '',
+              order: typeof data.order === 'number' ? data.order : 0,
+              completedAt: data.completedAt ? toMillis(data.completedAt) : undefined,
+              createdAt: toMillis(data.createdAt),
+            } as StaffTask;
+          })
+          .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+        setTasks(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, path)
+    );
+  }, [authReady, uid]);
+
+  const addTask = useCallback(
+    (input: StaffTaskInput) => {
+      if (!uid) return;
+      const c = clean(input);
+      if (!c.title) return;
+      const id = crypto.randomUUID();
+      const maxOrder = tasks.reduce((m, t) => Math.max(m, t.order), -1);
+      const path = `users/${uid}/staffTasks/${id}`;
+      void setDoc(doc(db, 'users', uid, 'staffTasks', id), {
+        ownerId: uid,
+        ...c,
+        status: 'todo',
+        order: maxOrder + 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
+    },
+    [uid, tasks]
+  );
+
+  const updateTask = useCallback(
+    (id: string, input: StaffTaskInput) => {
+      if (!uid) return;
+      const c = clean(input);
+      if (!c.title) return;
+      const path = `users/${uid}/staffTasks/${id}`;
+      void updateDoc(doc(db, 'users', uid, 'staffTasks', id), {
+        ...c,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid]
+  );
+
+  const moveTask = useCallback(
+    (id: string, status: StaffTaskStatus) => {
+      if (!uid || !STATUSES.includes(status)) return;
+      const path = `users/${uid}/staffTasks/${id}`;
+      void updateDoc(doc(db, 'users', uid, 'staffTasks', id), {
+        status,
+        completedAt: status === 'done' ? serverTimestamp() : deleteField(),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid]
+  );
+
+  const removeTask = useCallback(
+    (id: string) => {
+      if (!uid) return;
+      const path = `users/${uid}/staffTasks/${id}`;
+      void deleteDoc(doc(db, 'users', uid, 'staffTasks', id)).catch((err) =>
+        handleFirestoreError(err, OperationType.DELETE, path)
+      );
+    },
+    [uid]
+  );
+
+  return { tasks, addTask, updateTask, moveTask, removeTask };
+}
