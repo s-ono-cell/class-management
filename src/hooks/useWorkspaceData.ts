@@ -715,6 +715,21 @@ export function useWorkspaceData() {
     [uid]
   );
 
+  const updateQuickLink = useCallback(
+    (id: string, label: string, url: string) => {
+      if (!uid) return;
+      const cleanLabel = sanitizeBoundedString(label, LIMITS.QUICK_LINK_LABEL_MAX);
+      if (!cleanLabel) return;
+      const path = `users/${uid}/quickLinks/${id}`;
+      void updateDoc(doc(db, 'users', uid, 'quickLinks', id), {
+        label: cleanLabel,
+        url: sanitizeUrl(url),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid]
+  );
+
   const removeQuickLink = useCallback(
     (id: string) => {
       if (!uid) return;
@@ -1356,6 +1371,7 @@ export function useWorkspaceData() {
     dismissInitialDataPrompt,
     addQuickLink,
     updateQuickLinkIcon,
+    updateQuickLink,
     removeQuickLink,
     addTimetableSlot,
     removeTimetableSlot,
