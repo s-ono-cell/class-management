@@ -367,6 +367,7 @@ function AuthenticatedWorkspace() {
             )}
             {isAdmin && activeNav.type !== 'timer' && adminView === 'board' && (
               <StaffBoard
+                isSettingsMode={isSettingsMode}
                 tasks={staffTasks}
                 categories={categories}
                 category={adminCategory}

@@ -12,6 +12,7 @@ import {
 } from '../types/admin';
 
 interface StaffBoardProps {
+  isSettingsMode: boolean;
   tasks: StaffTask[];
   categories: StaffCategory[];
   category: string; // 'ALL' または カテゴリ名
@@ -35,6 +36,7 @@ const emptyInput = (category: string, categories: StaffCategory[]): StaffTaskInp
 });
 
 export const StaffBoard = React.memo(function StaffBoard({
+  isSettingsMode,
   tasks,
   categories,
   category,
@@ -44,6 +46,7 @@ export const StaffBoard = React.memo(function StaffBoard({
   onRemove,
 }: StaffBoardProps) {
   const [filter, setFilter] = useState<Filter>('all');
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<StaffTaskStatus | null>(null);
   const [editing, setEditing] = useState<{ id: string | null; input: StaffTaskInput } | null>(null);
 
@@ -72,11 +75,22 @@ export const StaffBoard = React.memo(function StaffBoard({
     <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-          校務・行事タスク進行
+          タスク
           <span className="ml-2 text-xs font-normal text-slate-400">
             {category === 'ALL' ? '全' : category} {visible.length}件
           </span>
         </h2>
+        {isSettingsMode && (
+          <button
+            type="button"
+            onClick={() => setEditing({ id: null, input: emptyInput(category, categories) })}
+            title="タスクを追加"
+            aria-label="タスクを追加"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        )}
         <div className="flex rounded-md bg-slate-100 dark:bg-slate-800 p-0.5 text-xs">
           {(
             [
@@ -99,14 +113,6 @@ export const StaffBoard = React.memo(function StaffBoard({
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => setEditing({ id: null, input: emptyInput(category, categories) })}
-          className="ml-auto inline-flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          校務タスク追加
-        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2 lg:flex-1 lg:min-h-0">
@@ -188,16 +194,18 @@ export const StaffBoard = React.memo(function StaffBoard({
                       <button
                         type="button"
                         onClick={() =>
-                          setEditing({
-                            id: t.id,
-                            input: {
-                              title: t.title,
-                              category: t.category,
-                              priority: t.priority,
-                              dueDate: t.dueDate,
-                              note: t.note,
-                            },
-                          })
+                          isSettingsMode
+                            ? setEditing({
+                                id: t.id,
+                                input: {
+                                  title: t.title,
+                                  category: t.category,
+                                  priority: t.priority,
+                                  dueDate: t.dueDate,
+                                  note: t.note,
+                                },
+                              })
+                            : setViewingId(t.id)
                         }
                         className="min-w-0 flex-1 px-2 py-1.5 text-left cursor-pointer"
                       >
@@ -264,6 +272,40 @@ export const StaffBoard = React.memo(function StaffBoard({
           );
         })}
       </div>
+
+      {(() => {
+        const vt = viewingId ? tasks.find((x) => x.id === viewingId) : null;
+        if (!vt) return null;
+        const due = formatDue(vt.dueDate);
+        const color = categoryColor(vt.category, categories);
+        const status = STAFF_STATUSES.find((x) => x.id === vt.status);
+        return (
+          <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4" onClick={() => setViewingId(null)} role="presentation">
+            <div role="dialog" aria-label="タスクの内容" className="my-8 w-full max-w-md rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xl" style={{ borderTop: `4px solid ${color}` }} onClick={(e) => e.stopPropagation()}>
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <h3 className="text-sm font-bold whitespace-pre-wrap break-words">{vt.title}</h3>
+                <button type="button" onClick={() => setViewingId(null)} aria-label="閉じる" className="cursor-pointer text-slate-400"><X className="w-4 h-4" /></button>
+              </div>
+              <dl className="grid grid-cols-[5rem_1fr] gap-x-2 gap-y-2 text-xs">
+                <dt className="text-slate-400">カテゴリ</dt>
+                <dd><span className="rounded px-1.5 py-px font-semibold" style={{ backgroundColor: `${color}22`, color }}>{vt.category}</span></dd>
+                <dt className="text-slate-400">状態</dt>
+                <dd>{status?.label}</dd>
+                <dt className="text-slate-400">優先度</dt>
+                <dd>{STAFF_PRIORITIES.find((p) => p.id === vt.priority)?.label}</dd>
+                <dt className="text-slate-400">期限</dt>
+                <dd>{vt.dueDate ? `${vt.dueDate}（${due.label}）` : '期限なし'}</dd>
+                <dt className="text-slate-400">メモ</dt>
+                <dd className="whitespace-pre-wrap break-words">{vt.note || '—'}</dd>
+              </dl>
+              <div className="mt-4 flex items-center justify-between">
+                <span className="text-[11px] text-slate-400">編集は「設定」モードで行えます</span>
+                <button type="button" onClick={() => setViewingId(null)} className="rounded border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs cursor-pointer">閉じる</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {editing && (
         <div
