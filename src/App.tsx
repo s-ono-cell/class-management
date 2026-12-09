@@ -36,6 +36,7 @@ function AuthenticatedWorkspace() {
     dismissInitialDataPrompt,
     addQuickLink,
     updateQuickLinkIcon,
+    updateQuickLink,
     removeQuickLink,
     addTimetableSlot,
     removeTimetableSlot,
@@ -182,6 +183,7 @@ function AuthenticatedWorkspace() {
           quickLinks={quickLinks}
           onAddQuickLink={addQuickLink}
           onUpdateQuickLinkIcon={updateQuickLinkIcon}
+          onUpdateQuickLink={updateQuickLink}
           onRemoveQuickLink={removeQuickLink}
         />
 

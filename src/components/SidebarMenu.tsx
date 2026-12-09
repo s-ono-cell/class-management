@@ -9,6 +9,7 @@ import {
   Timer,
   Trash2,
   X,
+  Pencil,
 } from 'lucide-react';
 import { MENU_ICON_OPTIONS, ClassCheckboxGroup, getMenuIconOption } from '../lib/menuIcons';
 import type { QuickLink, SubjectConfig, SubjectProgressRecord } from '../types/workspace';
@@ -34,6 +35,7 @@ interface SidebarMenuProps {
   quickLinks: QuickLink[];
   onAddQuickLink: (label: string, url: string, icon?: string) => void;
   onUpdateQuickLinkIcon: (id: string, icon: string) => void;
+  onUpdateQuickLink: (id: string, label: string, url: string) => void;
   onRemoveQuickLink: (id: string) => void;
 }
 
@@ -126,6 +128,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   quickLinks,
   onAddQuickLink,
   onUpdateQuickLinkIcon,
+  onUpdateQuickLink,
   onRemoveQuickLink,
 }: SidebarMenuProps) {
   const [isAddingSubject, setIsAddingSubject] = useState(false);
@@ -134,6 +137,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   const [newSubjectIcon, setNewSubjectIcon] = useState('book');
 
   const [isAddingLink, setIsAddingLink] = useState(false);
+  const [editingQuickLinkId, setEditingQuickLinkId] = useState<string | null>(null);
   const [linkLabel, setLinkLabel] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [newLinkIcon, setNewLinkIcon] = useState('globe');
@@ -144,6 +148,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
     if (!isSettingsMode || isCollapsed) {
       setIsAddingSubject(false);
       setIsAddingLink(false);
+      setEditingQuickLinkId(null);
       setEditingIconTarget(null);
     }
   }, [isSettingsMode, isCollapsed]);
@@ -165,10 +170,15 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   const handleLinkSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!linkLabel.trim() || !linkUrl.trim()) return;
-    onAddQuickLink(linkLabel, linkUrl, newLinkIcon);
+    if (editingQuickLinkId) {
+      onUpdateQuickLink(editingQuickLinkId, linkLabel, linkUrl);
+    } else {
+      onAddQuickLink(linkLabel, linkUrl, newLinkIcon);
+    }
     setLinkLabel('');
     setLinkUrl('');
     setNewLinkIcon('globe');
+    setEditingQuickLinkId(null);
     setIsAddingLink(false);
   };
 
@@ -402,7 +412,12 @@ export const SidebarMenu = React.memo(function SidebarMenu({
               {isSettingsMode && (
                 <button
                   type="button"
-                  onClick={() => setIsAddingLink((prev) => !prev)}
+                  onClick={() => {
+                    setEditingQuickLinkId(null);
+                    setLinkLabel('');
+                    setLinkUrl('');
+                    setIsAddingLink((prev) => !prev);
+                  }}
                   title="リンクを追加"
                   aria-label="クイックリンクを追加"
                   className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[11px] font-medium rounded text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
@@ -436,12 +451,15 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                 required
                 className="w-full px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <MenuIconPicker value={newLinkIcon} onChange={setNewLinkIcon} />
+              {!editingQuickLinkId && (
+                <MenuIconPicker value={newLinkIcon} onChange={setNewLinkIcon} />
+              )}
               <div className="flex items-center justify-end gap-1.5 pt-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     setIsAddingLink(false);
+                    setEditingQuickLinkId(null);
                     setLinkLabel('');
                     setLinkUrl('');
                   }}
@@ -453,7 +471,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                   type="submit"
                   className="px-2.5 py-1 text-[11px] font-medium rounded bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
                 >
-                  追加
+                  {editingQuickLinkId ? '保存' : '追加'}
                 </button>
               </div>
             </form>
@@ -506,6 +524,15 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                         rel="noopener noreferrer"
                         title={link.label}
                         aria-label={link.label}
+                        onClick={(e) => {
+                          // 設定モードでは、リンクを開かずに編集フォームを表示
+                          if (!isSettingsMode || isCollapsed) return;
+                          e.preventDefault();
+                          setEditingQuickLinkId(link.id);
+                          setLinkLabel(link.label);
+                          setLinkUrl(link.url);
+                          setIsAddingLink(true);
+                        }}
                         className={`flex-1 min-w-0 flex items-center text-xs font-medium rounded-md text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-600 dark:hover:text-blue-400 transition-colors ${
                           isCollapsed
                             ? 'justify-center px-0 py-2'
@@ -536,7 +563,11 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                               )}
                               <span className="truncate">{link.label}</span>
                             </span>
-                            <ExternalLink className="w-3 h-3 shrink-0 opacity-60" />
+                            {isSettingsMode ? (
+                              <Pencil className="w-3 h-3 shrink-0 opacity-60" />
+                            ) : (
+                              <ExternalLink className="w-3 h-3 shrink-0 opacity-60" />
+                            )}
                           </>
                         )}
                       </a>
