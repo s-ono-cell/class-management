@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import type { StaffTaskInput } from '../hooks/useStaffTasks';
 import {
   STAFF_PRIORITIES,
@@ -126,7 +126,7 @@ export const StaffBoard = React.memo(function StaffBoard({
                   {items.length}
                 </span>
               </div>
-              <div className="app-scroll flex-1 min-h-0 overflow-y-auto space-y-2 p-2">
+              <div className="app-scroll flex-1 min-h-0 overflow-y-auto space-y-1.5 p-1.5">
                 {items.map((t) => {
                   const due = formatDue(t.dueDate);
                   const overdue = t.status !== 'done' && due.days !== null && due.days < 0;
@@ -135,28 +135,16 @@ export const StaffBoard = React.memo(function StaffBoard({
                   return (
                     <div
                       key={t.id}
-                      className="rounded-md border bg-white dark:bg-slate-900 p-2 text-xs shadow-2xs"
-                      style={{ borderColor: `${color}66`, borderLeft: `4px solid ${color}` }}
+                      className="flex min-h-[3.4rem] overflow-hidden rounded-md border bg-white dark:bg-slate-900 text-xs shadow-2xs"
+                      style={{ borderColor: `${color}66` }}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span
-                          className="truncate rounded px-1.5 py-px text-[10px] font-semibold"
-                          style={{ backgroundColor: `${color}22`, color }}
-                        >
-                          {t.category}
-                        </span>
-                        {t.priority !== 'normal' && (
-                          <span
-                            className={`shrink-0 rounded px-1.5 py-px text-[10px] font-semibold ${
-                              t.priority === 'urgent'
-                                ? 'bg-red-100 text-red-600'
-                                : 'bg-amber-100 text-amber-700'
-                            }`}
-                          >
-                            {t.priority === 'urgent' ? '急ぎ' : '重要'}
-                          </span>
-                        )}
-                      </div>
+                      <span
+                        title={t.category}
+                        className="shrink-0 w-4 flex items-center justify-center overflow-hidden whitespace-nowrap py-1 text-[10px] font-semibold leading-[11px]"
+                        style={{ writingMode: 'vertical-rl', textOrientation: 'upright', backgroundColor: `${color}22`, color, borderRight: `2px solid ${color}` }}
+                      >
+                        {t.category.replace(/\s*[（(].*$/, '').slice(0, 4)}
+                      </span>
                       <button
                         type="button"
                         onClick={() =>
@@ -171,35 +159,41 @@ export const StaffBoard = React.memo(function StaffBoard({
                             },
                           })
                         }
-                        className="mt-1 block w-full text-left font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600 cursor-pointer"
+                        className="min-w-0 flex-1 px-2 py-1.5 text-left cursor-pointer"
                       >
-                        {t.title}
+                        <span className="font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600">
+                          {t.priority !== 'normal' && (
+                            <span
+                              className={`mr-1 rounded px-1 py-px align-middle text-[10px] font-semibold ${
+                                t.priority === 'urgent' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-700'
+                              }`}
+                            >
+                              {t.priority === 'urgent' ? '急ぎ' : '重要'}
+                            </span>
+                          )}
+                          {t.title}
+                        </span>
+                        {t.note && (
+                          <span className="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">
+                            {t.note.replace(/\s*\n\s*/g, ' / ')}
+                          </span>
+                        )}
                       </button>
-                      {t.note && (
-                        <p className="mt-1 rounded bg-slate-50 dark:bg-slate-800/60 px-1.5 py-1 text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-wrap line-clamp-2">
-                          {t.note}
-                        </p>
-                      )}
-                      <div className="mt-1.5 flex items-center justify-between">
+                      <div className="shrink-0 flex flex-col items-end justify-between gap-1 py-1.5 pr-1.5">
                         <span
-                          className={`inline-flex items-center gap-1 text-[11px] tabular-nums ${
-                            overdue
-                              ? 'font-bold text-red-600'
-                              : near
-                              ? 'font-semibold text-orange-600'
-                              : 'text-slate-400'
+                          className={`text-[11px] tabular-nums whitespace-nowrap ${
+                            overdue ? 'font-bold text-red-600' : near ? 'font-semibold text-orange-600' : 'text-slate-400'
                           }`}
                         >
-                          <Clock className="w-3 h-3" />
                           {t.status === 'done' ? '完了' : due.label}
                         </span>
-                        <span className="flex gap-1">
+                        <span className="flex gap-0.5">
                           <button
                             type="button"
                             disabled={colIdx === 0}
                             onClick={() => onMove(t.id, STAFF_STATUSES[colIdx - 1].id)}
                             aria-label="前の列へ"
-                            className="rounded border border-slate-200 dark:border-slate-700 p-0.5 text-slate-500 disabled:opacity-30 cursor-pointer"
+                            className="rounded border border-slate-200 dark:border-slate-700 text-slate-500 disabled:opacity-30 cursor-pointer"
                           >
                             <ChevronLeft className="w-3.5 h-3.5" />
                           </button>
@@ -208,7 +202,7 @@ export const StaffBoard = React.memo(function StaffBoard({
                             disabled={colIdx === STAFF_STATUSES.length - 1}
                             onClick={() => onMove(t.id, STAFF_STATUSES[colIdx + 1].id)}
                             aria-label="次の列へ"
-                            className="rounded border border-slate-200 dark:border-slate-700 p-0.5 text-slate-500 disabled:opacity-30 cursor-pointer"
+                            className="rounded border border-slate-200 dark:border-slate-700 text-slate-500 disabled:opacity-30 cursor-pointer"
                           >
                             <ChevronRight className="w-3.5 h-3.5" />
                           </button>
