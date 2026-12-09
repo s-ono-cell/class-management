@@ -233,6 +233,9 @@ export const SidebarMenu = React.memo(function SidebarMenu({
     if (!linkLabel.trim() || !linkUrl.trim()) return;
     if (editingQuickLinkId) {
       onUpdateQuickLink(editingQuickLinkId, linkLabel, linkUrl);
+      if (quickLinks.find((l) => l.id === editingQuickLinkId)?.icon !== newLinkIcon) {
+        onUpdateQuickLinkIcon(editingQuickLinkId, newLinkIcon);
+      }
     } else {
       onAddQuickLink(linkLabel, linkUrl, newLinkIcon);
     }
@@ -536,6 +539,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                     setEditingQuickLinkId(null);
                     setLinkLabel('');
                     setLinkUrl('');
+                    setNewLinkIcon('globe');
                     setIsAddingLink((prev) => !prev);
                   }}
                   title="リンクを追加"
@@ -571,9 +575,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                 required
                 className="w-full px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              {!editingQuickLinkId && (
-                <MenuIconPicker value={newLinkIcon} onChange={setNewLinkIcon} allowFavicon />
-              )}
+              <MenuIconPicker value={newLinkIcon} onChange={setNewLinkIcon} allowFavicon />
               <div className="flex items-center justify-end gap-1.5 pt-0.5">
                 <button
                   type="button"
@@ -582,6 +584,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                     setEditingQuickLinkId(null);
                     setLinkLabel('');
                     setLinkUrl('');
+                    setNewLinkIcon('globe');
                   }}
                   className="px-2 py-1 text-[11px] text-slate-500 hover:text-slate-800 dark:text-slate-400 cursor-pointer"
                 >
@@ -652,6 +655,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                           if (!isSettingsMode || isCollapsed) return;
                           e.preventDefault();
                           setEditingQuickLinkId(link.id);
+                          setNewLinkIcon(link.icon ?? '');
                           setLinkLabel(link.label);
                           setLinkUrl(link.url);
                           setIsAddingLink(true);
