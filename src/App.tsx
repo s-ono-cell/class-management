@@ -161,6 +161,8 @@ function AuthenticatedWorkspace() {
         onToggleSettingsMode={toggleSettingsMode}
         userLabel={userLabel}
         onSignOut={signOutUser}
+        bellSchedules={bellSchedules}
+        activeScheduleId={activeScheduleId}
       />
 
       <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row items-stretch">

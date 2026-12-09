@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, GraduationCap, LogOut, Moon, Settings, Sun } from 'lucide-react';
+import type { BellSchedule } from '../types/workspace';
+import { PeriodCountdown } from './PeriodCountdown';
 
 interface HeaderProps {
   isDark: boolean;
@@ -11,6 +13,8 @@ interface HeaderProps {
   onToggleSettingsMode: () => void;
   userLabel?: string | null;
   onSignOut?: () => void;
+  bellSchedules: BellSchedule[];
+  activeScheduleId: string;
 }
 
 const LiveClock = React.memo(function LiveClock() {
@@ -55,6 +59,8 @@ export const Header = React.memo(function Header({
   onToggleSettingsMode,
   userLabel,
   onSignOut,
+  bellSchedules,
+  activeScheduleId,
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-30 bg-white dark:bg-slate-900">
@@ -75,6 +81,10 @@ export const Header = React.memo(function Header({
           <div className="hidden sm:block">
             <LiveClock />
           </div>
+        </div>
+
+        <div className="hidden md:flex flex-1 min-w-0 justify-center">
+          <PeriodCountdown bellSchedules={bellSchedules} activeScheduleId={activeScheduleId} />
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
