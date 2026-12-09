@@ -11,6 +11,9 @@ import { useAuth } from './contexts/AuthContext';
 import { StaffBoard } from './components/StaffBoard';
 import { StaffNotes } from './components/StaffNotes';
 import { LastYearPanel } from './components/LastYearPanel';
+import { StudentLogPanel } from './components/StudentLogPanel';
+import { useStudentLogs } from './hooks/useStudentLogs';
+import type { AdminView } from './types/admin';
 import { useStaffExtras } from './hooks/useStaffExtras';
 import { useStaffTasks } from './hooks/useStaffTasks';
 import { useDarkMode } from './hooks/useDarkMode';
@@ -29,7 +32,15 @@ function AuthenticatedWorkspace() {
   );
   const [adminCategory, setAdminCategory] = useState('ALL');
   const { tasks: staffTasks, addTask, updateTask, moveTask, removeTask } = useStaffTasks();
-  const [adminView, setAdminView] = useState<'board' | 'notes' | 'lastyear'>('board');
+  const [adminView, setAdminView] = useState<AdminView>('board');
+  const { logs: studentLogs, saveLog, toggleFollowUp, removeLog } = useStudentLogs();
+  const [privacyMask, setPrivacyMask] = useState(() => localStorage.getItem('infodesk_privacy_mask') === '1');
+  const togglePrivacy = useCallback(() => {
+    setPrivacyMask((p) => {
+      localStorage.setItem('infodesk_privacy_mask', p ? '0' : '1');
+      return !p;
+    });
+  }, []);
   const { notes, recurring, saveNote, removeNote, saveRecurring, markRecurringAdded, removeRecurring } = useStaffExtras();
   const adminCounts = useMemo(() => {
     const m: Record<string, number> = {};
@@ -46,7 +57,7 @@ function AuthenticatedWorkspace() {
     setAdminView('board');
     setActiveNav({ type: 'workspace' });
   }, []);
-  const selectAdminView = useCallback((v: 'notes' | 'lastyear') => {
+  const selectAdminView = useCallback((v: Exclude<AdminView, 'board'>) => {
     setAdminView(v);
     setActiveNav({ type: 'workspace' });
   }, []);
@@ -188,7 +199,7 @@ function AuthenticatedWorkspace() {
   const userLabel = isDemo ? '体験版（この端末のみ保存）' : user?.displayName || user?.email || null;
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#F0F4F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className={`${isAdmin && privacyMask ? 'privacy-on ' : ''}min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#F0F4F9] dark:bg-slate-950 text-slate-900 dark:text-slate-100`}>
       <Header
         isDark={isDark}
         onToggleDark={toggleDarkMode}
@@ -204,6 +215,8 @@ function AuthenticatedWorkspace() {
         workMode={workMode}
         onChangeWorkMode={changeWorkMode}
         staffTasks={staffTasks}
+        privacyMask={privacyMask}
+        onTogglePrivacy={togglePrivacy}
       />
 
       <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row items-stretch">
@@ -322,6 +335,9 @@ function AuthenticatedWorkspace() {
 
             {isAdmin && activeNav.type !== 'timer' && adminView === 'notes' && (
               <StaffNotes notes={notes} onSave={saveNote} onRemove={removeNote} />
+            )}
+            {isAdmin && activeNav.type !== 'timer' && adminView === 'students' && (
+              <StudentLogPanel logs={studentLogs} onSave={saveLog} onToggleFollowUp={toggleFollowUp} onRemove={removeLog} />
             )}
             {isAdmin && activeNav.type !== 'timer' && adminView === 'lastyear' && (
               <LastYearPanel

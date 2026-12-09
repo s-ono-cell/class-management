@@ -97,4 +97,16 @@ export function seedDemoStore(put: (path: string, data: Record<string, unknown>)
     ownerId: UID, kind: 'handover', title: '情報研究部 引き継ぎ', date: '',
     body: '■ 概要\n週2回活動。PC室を使用。\n\n■ 年間の流れ\n- 6月 コンテスト申込\n- 11月 文化祭展示\n\n■ 注意点\n- PC室の鍵は職員室で貸出\n', createdAt: now, updatedAt: now,
   });
+
+  const logs: [number, string, string, string, string, string[], string, boolean][] = [
+    [-1, '高1', 'A組', 'T.S', 'student', ['面談', '学習'], '情報Ⅰの課題提出が遅れがち。放課後に10分の個別フォローを実施し、次回の提出日を本人と確認。', true],
+    [-3, '高1', 'B組', '12番', 'parent', ['保護者連絡', '欠席・遅刻'], '欠席連絡の電話。体調不良で2日間休み。復帰後に授業プリントを渡す。', false],
+    [-6, '高2', '理1', 'M.K', 'student', ['進路'], '情報系学部の志望相談。オープンキャンパス情報を共有。', true],
+    [-9, '高1', 'C組', 'Y.N', 'other', ['生活'], 'PC室での機器の扱いについて注意。本人は理解した様子。', false],
+  ];
+  logs.forEach(([off, grade, className, initials, kind, tags, body, followUp], i) => {
+    put(`users/${UID}/studentLogs/demo-log-${i + 1}`, {
+      ownerId: UID, date: iso(off), grade, className, initials, kind, tags, body, followUp, createdAt: now, updatedAt: now,
+    });
+  });
 }
