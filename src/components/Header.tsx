@@ -106,7 +106,7 @@ export const Header = React.memo(function Header({
               </button>
             ))}
           </div>
-          <div className="hidden sm:block">
+          <div className="hidden xl:block">
             <LiveClock />
           </div>
         </div>
