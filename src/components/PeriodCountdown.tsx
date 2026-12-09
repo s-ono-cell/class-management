@@ -59,20 +59,17 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
       const total = endSec - startSec;
       const remaining = endSec - nowSec;
       const color = BANDS[bandIndex(remaining / 60)];
-      const elapsedPct = ((total - remaining) / total) * 100;
-      const totalMin = total / 60;
-      // 終了から数えて10分ごとに色分け（左端が授業開始、右端が終了）
-      const stops: string[] = [];
-      for (let i = 0; i * 10 < totalMin; i++) {
-        const fromEndStart = Math.max(0, totalMin - (i + 1) * 10);
-        const fromEndEnd = totalMin - i * 10;
-        const c = BANDS[Math.min(BANDS.length - 1, i)];
-        // i=0 が最後の10分（赤）。右端から並べる
-        stops.push(`${c} ${(fromEndStart / totalMin) * 100}% ${(fromEndEnd / totalMin) * 100}%`);
-      }
-      const gradient = `linear-gradient(to right, ${stops.reverse().join(', ')})`;
-      const ticks: number[] = [];
-      for (let m = 10; m < totalMin; m += 10) ticks.push(m);
+      // 縦棒: 1本=2分。終了から10分（5本）ごとに色分け。左から消えていき、今の1本は下から減っていく
+      const BAR_SEC = 120;
+      const barCount = Math.ceil(total / BAR_SEC);
+      const elapsed = total - remaining;
+      const bars = Array.from({ length: barCount }, (_, k) => {
+        const barStart = k * BAR_SEC;
+        const barEnd = Math.min((k + 1) * BAR_SEC, total);
+        const left = Math.min(1, Math.max(0, (barEnd - elapsed) / (barEnd - barStart)));
+        const band = BANDS[Math.min(BANDS.length - 1, Math.floor((total - barEnd) / 600))];
+        return { k, left, band };
+      });
 
       return (
         <div
@@ -90,20 +87,17 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
               {fmt(remaining)}
             </span>
           </div>
-          <div
-            className="relative h-3.5 w-48 lg:w-72 rounded-full overflow-hidden border border-slate-300 dark:border-slate-600"
-            style={{ background: gradient }}
-          >
-            <div
-              className="absolute inset-y-0 left-0 bg-slate-200/90 dark:bg-slate-700/90"
-              style={{ width: `${elapsedPct}%` }}
-            />
-            {ticks.map((m) => (
+          <div className="flex items-end gap-[3px]" aria-hidden="true">
+            {bars.map((bar) => (
               <span
-                key={m}
-                className="absolute inset-y-0 w-px bg-white/80 dark:bg-slate-900/70"
-                style={{ left: `${(m / totalMin) * 100}%` }}
-              />
+                key={bar.k}
+                className="relative block h-8 w-[7px] rounded-[3px] overflow-hidden bg-slate-200 dark:bg-slate-700"
+              >
+                <span
+                  className="absolute inset-x-0 bottom-0 block"
+                  style={{ height: `${bar.left * 100}%`, backgroundColor: bar.band }}
+                />
+              </span>
             ))}
           </div>
         </div>
