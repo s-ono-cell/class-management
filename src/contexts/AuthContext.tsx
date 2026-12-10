@@ -7,6 +7,7 @@ import {
 } from 'firebase/auth';
 import { DEMO_FLAG, DEMO_UID, doc, getDoc, isDemoMode, serverTimestamp, setDoc } from '../lib/firestore';
 import {
+  ALLOWED_EMAIL_DOMAIN,
   auth,
   db,
   googleProvider,
@@ -40,6 +41,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      // 学校ドメイン以外のアカウントは、ログイン直後に締め出す（データ保護は Firestore ルール側でも実施）
+      if (nextUser && !(nextUser.email ?? '').toLowerCase().endsWith(`@${ALLOWED_EMAIL_DOMAIN}`)) {
+        setAuthError('このアカウントでは利用できません。学校のアカウントでログインしてください。');
+        setUser(null);
+        await signOut(auth);
+        setAuthReady(true);
+        return;
+      }
       setUser(nextUser);
       if (nextUser) {
         try {

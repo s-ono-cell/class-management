@@ -8,7 +8,11 @@ const app = initializeApp(firebaseConfig);
 // CRITICAL: Pass firestoreDatabaseId from firebase-applet-config.json
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+/** ログインを許可する学校ドメイン（アカウント選択画面の絞り込みと、ログイン直後の確認に使用） */
+export const ALLOWED_EMAIL_DOMAIN = 'gfe.neesima.ac.jp';
+
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ hd: ALLOWED_EMAIL_DOMAIN, prompt: 'select_account' });
 
 export enum OperationType {
   CREATE = 'create',
