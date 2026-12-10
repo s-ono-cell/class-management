@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
+import { ChevronUp, Plus, Trash2 } from 'lucide-react';
 import type { StudentLogInput } from '../hooks/useStudentLogs';
 import { STUDENT_LOG_KINDS, STUDENT_LOG_TAGS, type StudentLog } from '../types/admin';
 
 interface Props {
   logs: StudentLog[];
   onSave: (id: string | null, input: StudentLogInput) => void;
-  onToggleFollowUp: (id: string, v: boolean) => void;
   onRemove: (id: string) => void;
 }
 
@@ -24,10 +23,11 @@ interface RowProps {
   onSave: (id: string | null, input: StudentLogInput) => void;
   onRemove?: (id: string) => void;
   onDone?: () => void;
+  onClose?: () => void;
 }
 
 /** 1件分。既存は直接編集（入力欄を離れると自動保存）、新規は「保存」で登録 */
-const LogRow = React.memo(function LogRow({ log, onSave, onRemove, onDone }: RowProps) {
+const LogRow = React.memo(function LogRow({ log, onSave, onRemove, onDone, onClose }: RowProps) {
   const [draft, setDraft] = useState<StudentLogInput>(() => (log ? toDraft(log) : emptyDraft()));
   const areaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -62,7 +62,7 @@ const LogRow = React.memo(function LogRow({ log, onSave, onRemove, onDone }: Row
       onBlur={() => commit(draft)}
       className={`rounded-lg border bg-white dark:bg-slate-900 p-2.5 ${
         log ? 'border-slate-200 dark:border-slate-800' : 'border-indigo-300 ring-1 ring-indigo-200'
-      } ${log?.followUp ? 'border-l-4 border-l-amber-400' : ''}`}
+      }`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <input type="date" aria-label="日付" className={field} value={draft.date} onChange={(e) => update({ date: e.target.value })} />
@@ -72,12 +72,13 @@ const LogRow = React.memo(function LogRow({ log, onSave, onRemove, onDone }: Row
         <select aria-label="種別" className={field} value={draft.kind} onChange={(e) => update({ kind: e.target.value as StudentLogInput['kind'] }, true)}>
           {STUDENT_LOG_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
         </select>
-        <label className="ml-1 inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-          <input type="checkbox" checked={draft.followUp} onChange={(e) => update({ followUp: e.target.checked }, true)} className="cursor-pointer" />
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />要フォロー
-        </label>
+        {log && onClose && (
+          <button type="button" onClick={onClose} className="ml-auto inline-flex items-center gap-0.5 rounded border border-slate-300 dark:border-slate-700 px-2 py-1 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+            <ChevronUp className="w-3.5 h-3.5" />閉じる
+          </button>
+        )}
         {log && onRemove && (
-          <button type="button" aria-label="削除" onClick={() => { if (window.confirm('この記録を削除しますか？')) onRemove(log.id); }} className="ml-auto text-slate-300 hover:text-red-600 cursor-pointer">
+          <button type="button" aria-label="削除" onClick={() => { if (window.confirm('この記録を削除しますか？')) onRemove(log.id); }} className="ml-1 text-slate-300 hover:text-red-600 cursor-pointer">
             <Trash2 className="w-4 h-4" />
           </button>
         )}
@@ -112,38 +113,49 @@ const LogRow = React.memo(function LogRow({ log, onSave, onRemove, onDone }: Row
   );
 });
 
-export const StudentLogPanel = React.memo(function StudentLogPanel({ logs, onSave, onRemove }: Props & { onToggleFollowUp?: unknown }) {
-  const [onlyFollow, setOnlyFollow] = useState(false);
+const titleOf = (l: StudentLog) => (l.body.split(/\r?\n/).find((x) => x.trim()) ?? '').trim() || '（無題）';
+
+export const StudentLogPanel = React.memo(function StudentLogPanel({ logs, onSave, onRemove }: Props) {
   const [tag, setTag] = useState('');
   const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
-  const list = useMemo(() => logs.filter((l) => (!onlyFollow || l.followUp) && (!tag || l.tags.includes(tag))), [logs, onlyFollow, tag]);
-  const followCount = logs.filter((l) => l.followUp).length;
+  const list = useMemo(() => logs.filter((l) => !tag || l.tags.includes(tag)), [logs, tag]);
 
   return (
     <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
       <div className="flex flex-wrap items-center gap-2 mb-2">
         <h2 className="text-sm font-bold">生徒・保護者対応ログ</h2>
-        <button type="button" onClick={() => setOnlyFollow((v) => !v)}
-          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs cursor-pointer border ${onlyFollow ? 'bg-amber-500 text-white border-amber-500' : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}>
-          <AlertTriangle className="w-3.5 h-3.5" />要フォロー {followCount}
-        </button>
         <select className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs" value={tag} onChange={(e) => setTag(e.target.value)}>
           <option value="">タグ: すべて</option>
           {STUDENT_LOG_TAGS.map((t) => <option key={t}>{t}</option>)}
         </select>
-        <button type="button" onClick={() => setAdding(true)} disabled={adding}
+        <button type="button" onClick={() => { setAdding(true); setOpenId(null); }} disabled={adding}
           className="ml-auto inline-flex items-center gap-1 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40 cursor-pointer">
           <Plus className="w-3.5 h-3.5" />対応を記録
         </button>
       </div>
 
-      <div className="app-scroll lg:flex-1 lg:min-h-0 overflow-y-auto space-y-2 pr-1">
+      <div className="app-scroll lg:flex-1 lg:min-h-0 overflow-y-auto space-y-1 pr-1">
         {adding && <LogRow log={null} onSave={onSave} onDone={() => setAdding(false)} />}
         {list.length === 0 && !adding ? (
           <p className="py-8 text-center text-xs text-slate-400">記録がありません</p>
         ) : (
-          list.map((l) => <LogRow key={l.id} log={l} onSave={onSave} onRemove={onRemove} />)
+          list.map((l) =>
+            l.id === openId ? (
+              <LogRow key={l.id} log={l} onSave={onSave} onRemove={onRemove} onClose={() => setOpenId(null)} />
+            ) : (
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => { setOpenId(l.id); setAdding(false); }}
+                className="flex w-full items-center gap-3 rounded-md border border-transparent px-2.5 py-1.5 text-left text-sm hover:border-slate-200 hover:bg-slate-50 dark:hover:border-slate-700 dark:hover:bg-slate-800/50 cursor-pointer"
+              >
+                <span className="w-20 shrink-0 tabular-nums text-xs text-slate-500">{l.date.replace(/-/g, '/')}</span>
+                <span className="min-w-0 flex-1 truncate font-medium text-slate-800 dark:text-slate-100">{titleOf(l)}</span>
+              </button>
+            )
+          )
         )}
       </div>
     </section>
