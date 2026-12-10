@@ -26,5 +26,12 @@ jobs:
         with:
           workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
           service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
+      - name: Inject allowed account into rules
+        env:
+          ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
+        run: |
+          if [ -z "$ALLOWED_EMAIL" ]; then echo "::error::GitHub Secret ALLOWED_EMAIL is not set"; exit 1; fi
+          sed -i "s|__ALLOWED_EMAIL__|${ALLOWED_EMAIL}|g" firestore.rules
+          if grep -q "__ALLOWED_EMAIL__" firestore.rules; then echo "::error::placeholder remains"; exit 1; fi
       - name: Deploy
         run: bunx firebase-tools@latest deploy --only hosting,firestore:rules --non-interactive

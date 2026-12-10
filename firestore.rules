@@ -31,6 +31,8 @@ service cloud.firestore {
     function isVerifiedOwner(userId) {
       return isSignedIn()
         && request.auth.token.email_verified == true
+        // 許可するアカウント。値はデプロイ時に GitHub Secret(ALLOWED_EMAIL) で置き換える
+        && request.auth.token.email == '__ALLOWED_EMAIL__'
         && request.auth.uid == userId;
     }
 
