@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { AlertTriangle, Plus, Trash2 } from 'lucide-react';
 import type { StudentLogInput } from '../hooks/useStudentLogs';
 import { STUDENT_LOG_KINDS, STUDENT_LOG_TAGS, type StudentLog } from '../types/admin';
 
@@ -137,10 +137,6 @@ export const StudentLogPanel = React.memo(function StudentLogPanel({ logs, onSav
           <Plus className="w-3.5 h-3.5" />対応を記録
         </button>
       </div>
-      <p className="mb-2 flex items-start gap-1.5 rounded bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200">
-        <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-px" />
-        生徒の実名は入力せず、学年・クラス・イニシャル（または出席番号）で記録してください。
-      </p>
 
       <div className="app-scroll lg:flex-1 lg:min-h-0 overflow-y-auto space-y-2 pr-1">
         {adding && <LogRow log={null} onSave={onSave} onDone={() => setAdding(false)} />}
