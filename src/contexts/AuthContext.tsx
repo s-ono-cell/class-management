@@ -7,11 +7,9 @@ import {
 } from 'firebase/auth';
 import { DEMO_FLAG, DEMO_UID, doc, getDoc, isDemoMode, serverTimestamp, setDoc } from '../lib/firestore';
 import {
-  OperationType,
   auth,
   db,
   googleProvider,
-  handleFirestoreError,
 } from '../lib/firebase';
 
 interface AuthContextValue {
@@ -44,7 +42,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       if (nextUser) {
-        const userPath = `users/${nextUser.uid}`;
         try {
           const userRef = doc(db, 'users', nextUser.uid);
           const snap = await getDoc(userRef);
@@ -60,11 +57,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (err) {
           console.error('Failed to sync user profile:', err);
           if (err instanceof Error && err.message.includes('permission')) {
-            try {
-              handleFirestoreError(err, OperationType.WRITE, userPath);
-            } catch {
-              setAuthError('ユーザープロフィールの初期化に失敗しました。');
-            }
+            // 許可されていないアカウント: サインアウトして案内を表示
+            setAuthError('このアカウントでは利用できません。許可されたアカウントでログインしてください。');
+            void signOut(auth);
           }
         }
       }
