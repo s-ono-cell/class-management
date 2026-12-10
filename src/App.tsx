@@ -34,7 +34,7 @@ function AuthenticatedWorkspace() {
   const [adminCategory, setAdminCategory] = useState('ALL');
   const { tasks: staffTasks, addTask, updateTask, moveTask, removeTask } = useStaffTasks();
   const [adminView, setAdminView] = useState<AdminView>('board');
-  const { logs: studentLogs, saveLog, toggleFollowUp, removeLog } = useStudentLogs();
+  const { logs: studentLogs, saveLog, removeLog } = useStudentLogs();
   const { notes, recurring, saveNote, removeNote, saveRecurring, markRecurringAdded, removeRecurring } = useStaffExtras();
   const { categories, addCategory, updateCategory, moveCategory, removeCategory } = useStaffCategories(staffTasks, recurring);
   const handleUpdateCategory = useCallback(
@@ -352,7 +352,7 @@ function AuthenticatedWorkspace() {
               <StaffNotes notes={notes} onSave={saveNote} onRemove={removeNote} />
             )}
             {isAdmin && activeNav.type !== 'timer' && adminView === 'students' && (
-              <StudentLogPanel logs={studentLogs} onSave={saveLog} onToggleFollowUp={toggleFollowUp} onRemove={removeLog} />
+              <StudentLogPanel logs={studentLogs} onSave={saveLog} onRemove={removeLog} />
             )}
             {isAdmin && activeNav.type !== 'timer' && adminView === 'lastyear' && (
               <LastYearPanel

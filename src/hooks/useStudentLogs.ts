@@ -99,17 +99,6 @@ export function useStudentLogs() {
     [uid]
   );
 
-  const toggleFollowUp = useCallback(
-    (id: string, followUp: boolean) => {
-      if (!uid) return;
-      const path = `users/${uid}/studentLogs/${id}`;
-      void updateDoc(doc(db, 'users', uid, 'studentLogs', id), { followUp, updatedAt: serverTimestamp() }).catch((e) =>
-        handleFirestoreError(e, OperationType.UPDATE, path)
-      );
-    },
-    [uid]
-  );
-
   const removeLog = useCallback(
     (id: string) => {
       if (!uid) return;
@@ -119,5 +108,5 @@ export function useStudentLogs() {
     [uid]
   );
 
-  return { logs, saveLog, toggleFollowUp, removeLog };
+  return { logs, saveLog, removeLog };
 }
