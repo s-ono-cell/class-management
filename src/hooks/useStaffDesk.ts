@@ -30,6 +30,7 @@ export interface StaffLink {
   url: string;
   /** 'favicon'（自動）または アイコンキー。空は文字なし */
   icon: string;
+  order?: number;
   createdAt: number;
 }
 export interface StaffLinkInput {
@@ -108,10 +109,11 @@ export function useStaffDesk() {
                 label: String(x.label ?? ''),
                 url: String(x.url ?? ''),
                 icon: typeof x.icon === 'string' ? x.icon : 'favicon',
+                order: typeof x.order === 'number' ? x.order : undefined,
                 createdAt: ms(x.createdAt),
-              };
+              } as StaffLink;
             })
-            .sort((a, b) => a.createdAt - b.createdAt)
+            .sort((a, b) => (a.order ?? a.createdAt) - (b.order ?? b.createdAt))
         );
       },
       (err) => handleFirestoreError(err, OperationType.LIST, lp)
@@ -229,6 +231,28 @@ export function useStaffDesk() {
     [uid]
   );
 
+  /** 同じグループ内でリンクを前後に移動（全件に連番を振り直す） */
+  const moveLink = useCallback(
+    (id: string, dir: -1 | 1) => {
+      if (!uid) return;
+      const target = links.find((l) => l.id === id);
+      if (!target) return;
+      const list = links.filter((l) => l.group === target.group);
+      const i = list.findIndex((l) => l.id === id);
+      const j = i + dir;
+      if (j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]];
+      const batch = writeBatch(db);
+      list.forEach((l, idx) => {
+        if (l.order !== idx + 1) {
+          batch.update(doc(db, 'users', uid, 'staffLinks', l.id), { order: idx + 1, updatedAt: serverTimestamp() });
+        }
+      });
+      void batch.commit().catch((err) => handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/staffLinks`));
+    },
+    [uid, links]
+  );
+
   const removeLink = useCallback(
     (id: string) => {
       if (!uid) return;
@@ -302,5 +326,5 @@ export function useStaffDesk() {
     [uid, groups, links]
   );
 
-  return { groups, addGroup, renameGroup, moveGroup, removeGroup, todos, links, addTodo, updateTodo, removeTodo, clearDoneTodos, saveLink, removeLink };
+  return { groups, addGroup, renameGroup, moveGroup, removeGroup, todos, links, addTodo, updateTodo, removeTodo, clearDoneTodos, saveLink, removeLink, moveLink };
 }
