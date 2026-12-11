@@ -50,7 +50,7 @@ export const InboxBar = React.memo(function InboxBar({ items, categories, onAdd,
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={300}
-            placeholder="あとで（頼まれたことをここに放り込む → Enter）"
+            placeholder="あとで対応すること（頼まれたことをメモ → Enter）"
             aria-label="あとでやることを追加"
             className="flex-1 min-w-0 bg-transparent text-sm outline-none placeholder:text-slate-400 text-slate-900 dark:text-slate-100"
           />
