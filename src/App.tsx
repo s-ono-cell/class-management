@@ -7,7 +7,7 @@ import { SubjectProgressView } from './components/SubjectProgressView';
 import { TimerView } from './components/TimerView';
 import { TimetableLauncher } from './components/TimetableLauncher';
 import { TodoPane } from './components/TodoPane';
-import { useAuth } from './contexts/AuthContext';
+import { hadSignedIn, useAuth } from './contexts/AuthContext';
 import { StaffBoard } from './components/StaffBoard';
 import { StaffNotes } from './components/StaffNotes';
 import { LastYearPanel } from './components/LastYearPanel';
@@ -425,7 +425,7 @@ export default function App() {
   if (!authReady) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-[#F0F4F9] dark:bg-slate-950 text-slate-600 dark:text-slate-300 text-sm">
-        認証状態を確認しています...
+        {hadSignedIn() ? null : '認証状態を確認しています...'}
       </div>
     );
   }

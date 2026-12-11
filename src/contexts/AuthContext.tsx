@@ -26,6 +26,15 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const AUTH_HINT_KEY = 'infodesk_auth_hint';
+export const hadSignedIn = (): boolean => {
+  try {
+    return localStorage.getItem(AUTH_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -50,6 +59,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       setUser(nextUser);
+      try {
+        localStorage.setItem(AUTH_HINT_KEY, nextUser ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      setAuthReady(true);
       if (nextUser) {
         try {
           const userRef = doc(db, 'users', nextUser.uid);
@@ -72,7 +87,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
       }
-      setAuthReady(true);
     });
     return unsubscribe;
   }, [isDemo]);
