@@ -698,7 +698,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                     prev === cellKey ? null : cellKey
                                   );
                                   setInlineSubject('');
-                                  setIsCustomInlineSubject(true);
+                                  setIsCustomInlineSubject(false);
                                 }}
                                 title="このコマに授業・予定を追加"
                                 aria-label={`${day}曜${period}限に授業を追加`}
@@ -769,7 +769,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                     </optgroup>
                                   );
                                 })}
-                                <option value="__custom__">自由入力...</option>
+                                <option value="__custom__">自由入力（会議・行事など）...</option>
                               </select>
                             )}
                             <div className="flex items-center justify-end gap-1">
