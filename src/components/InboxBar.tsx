@@ -27,7 +27,7 @@ export const InboxBar = React.memo(function InboxBar({ items, categories, onAdd,
     setText('');
   };
 
-  const age = (it: InboxItem) => Math.floor((now - it.createdAt) / DAY);
+  const age = (it: InboxItem) => Math.max(0, Math.floor((now - it.createdAt) / DAY));
   const stale = items.filter((i) => age(i) >= 3).length;
 
   const promote = (it: InboxItem) => {

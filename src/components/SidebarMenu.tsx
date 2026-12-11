@@ -81,14 +81,14 @@ function extractCollapsedGlyph(text: string): { isEmoji: boolean; value: string 
 
 export const FAVICON_ICON = 'favicon';
 
-/** ファビコンの取得元を優先順に返す（サイト自身の favicon.ico → Google → DuckDuckGo） */
+/** ファビコンの取得元を優先順に返す（Google → サイト自身の favicon.ico → DuckDuckGo。Google系サービスは favicon.ico が共通の「G」になるため Google を先に試す） */
 function faviconSources(url: string): string[] {
   try {
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol)) return [];
     return [
+      `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(u.origin)}&sz=64`,
       `${u.origin}/favicon.ico`,
-      `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(u.origin + u.pathname)}&sz=64`,
       `https://icons.duckduckgo.com/ip3/${u.hostname}.ico`,
     ];
   } catch {
