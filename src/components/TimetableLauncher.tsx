@@ -261,6 +261,9 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
       : undefined;
   };
 
+  const isFreeSlot = (name: string) =>
+    !findSubjectColor(name, subjects) && !subjectClassOptions.includes(name);
+
   const subjectClassOptions = useMemo(() => {
     const list: string[] = [];
     for (const sub of subjects) {
@@ -695,8 +698,9 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                     prev === cellKey ? null : cellKey
                                   );
                                   setInlineSubject('');
+                                  setIsCustomInlineSubject(true);
                                 }}
-                                title="このコマに授業を追加"
+                                title="このコマに授業・予定を追加"
                                 aria-label={`${day}曜${period}限に授業を追加`}
                                 className="opacity-0 group-hover/empty:opacity-100 focus-visible:opacity-100 p-1 rounded text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-opacity cursor-pointer shrink-0"
                               >
@@ -717,7 +721,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                   type="text"
                                   value={inlineSubject}
                                   onChange={(e) => setInlineSubject(e.target.value)}
-                                  placeholder="科目・クラス名"
+                                  placeholder="タイトル（会議・行事など自由入力）"
                                   autoFocus
                                   className="flex-1 min-w-0 px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                                 />
@@ -729,7 +733,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                   }}
                                   className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer shrink-0"
                                 >
-                                  選択
+                                  教科から選ぶ
                                 </button>
                               </div>
                             ) : (
@@ -799,7 +803,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                     <div
                       key={slot.id}
                       title={timeLabel}
-                      style={slotColorStyle(slot.subject)}
+                      style={isFreeSlot(slot.subject) ? { borderLeftColor: '#F59E0B', borderLeftWidth: 5 } : slotColorStyle(slot.subject)}
                       className={`group/card min-h-[44px] flex flex-col rounded-md border p-1.5 transition-colors ${
                         isCurrentCellActive
                           ? 'border-[#1A73E8] bg-[#E8F0FE]/90 dark:bg-blue-950/60 dark:border-blue-400 ring-2 ring-[#1A73E8]/25'
@@ -807,31 +811,43 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5 min-h-[20px] mb-0.5">
+                        {isFreeSlot(slot.subject) ? (
+                          <div
+                            className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug truncate"
+                            title={timeLabel ? `${slot.subject} (${timeLabel})` : slot.subject}
+                          >
+                            <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400 mr-1.5">
+                              {slot.period}限
+                            </span>
+                            <span>{slot.subject}</span>
+                          </div>
+                        ) : (
                         <div
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => {
-                            if (onSelectSubjectByName) {
-                              onSelectSubjectByName(slot.subject);
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => {
+                              if (onSelectSubjectByName) {
+                                onSelectSubjectByName(slot.subject);
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && onSelectSubjectByName) {
+                                onSelectSubjectByName(slot.subject);
+                              }
+                            }}
+                            className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug truncate cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 hover:underline transition-colors"
+                            title={
+                              timeLabel
+                                ? `${slot.subject} (${timeLabel}) — クリックして進捗入力へ`
+                                : `${slot.subject} — クリックして進捗入力へ`
                             }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && onSelectSubjectByName) {
-                              onSelectSubjectByName(slot.subject);
-                            }
-                          }}
-                          className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug truncate cursor-pointer hover:text-blue-600 dark:hover:text-blue-400 hover:underline transition-colors"
-                          title={
-                            timeLabel
-                              ? `${slot.subject} (${timeLabel}) — クリックして進捗入力へ`
-                              : `${slot.subject} — クリックして進捗入力へ`
-                          }
-                        >
-                          <span className="font-mono tabular-nums text-[#1A73E8] dark:text-[#8AB4F8] mr-1.5">
-                            {slot.period}限
-                          </span>
-                          <span>{slot.subject}</span>
-                        </div>
+                          >
+                            <span className="font-mono tabular-nums text-[#1A73E8] dark:text-[#8AB4F8] mr-1.5">
+                              {slot.period}限
+                            </span>
+                            <span>{slot.subject}</span>
+                          </div>
+                        )}
 
                         <div className="flex items-center gap-0.5 shrink-0">
                           {isCurrentCellActive && (
