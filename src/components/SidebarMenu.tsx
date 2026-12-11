@@ -119,7 +119,7 @@ export function FaviconImg({ url, className }: { url: string; className?: string
   );
 }
 
-function MenuIconPicker({
+export function MenuIconPicker({
   value,
   onChange,
   allowFavicon = false,

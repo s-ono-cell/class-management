@@ -15,7 +15,7 @@ import {
 } from '../lib/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { OperationType, db, handleFirestoreError } from '../lib/firebase';
-import { sanitizeBoundedString, sanitizeUrl } from '../lib/firestoreValidation';
+import { sanitizeBoundedString, sanitizeIconKey, sanitizeUrl } from '../lib/firestoreValidation';
 
 export interface StaffTodo {
   id: string;
@@ -28,12 +28,15 @@ export interface StaffLink {
   group: string;
   label: string;
   url: string;
+  /** 'favicon'（自動）または アイコンキー。空は文字なし */
+  icon: string;
   createdAt: number;
 }
 export interface StaffLinkInput {
   group: string;
   label: string;
   url: string;
+  icon: string;
 }
 
 export interface StaffLinkGroup {
@@ -52,6 +55,7 @@ function cleanLink(i: StaffLinkInput) {
     group: sanitizeBoundedString(i.group, 40),
     label: sanitizeBoundedString(i.label, 80),
     url: sanitizeUrl(i.url),
+    icon: sanitizeIconKey(i.icon),
   };
 }
 
@@ -103,6 +107,7 @@ export function useStaffDesk() {
                 group: String(x.group ?? ''),
                 label: String(x.label ?? ''),
                 url: String(x.url ?? ''),
+                icon: typeof x.icon === 'string' ? x.icon : 'favicon',
                 createdAt: ms(x.createdAt),
               };
             })
