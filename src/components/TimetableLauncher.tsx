@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Clock, ExternalLink, Plus, Trash2, X } from 'lucide-react';
+import { Clock, Plus, Trash2, X } from 'lucide-react';
+import { FaviconImg } from './SidebarMenu';
 import { findSubjectColor, hexToRgba } from '../lib/subjectColors';
 import {
   WEEKDAYS,
@@ -918,8 +919,8 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                   }}
                                   className="min-w-0 inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 truncate"
                                 >
+                                  <FaviconImg url={link.url} className="w-3.5 h-3.5 shrink-0" />
                                   <span className="truncate">{link.label}</span>
-                                  <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-60" />
                                 </a>
                                 {isSettingsMode && (
                                   <button
