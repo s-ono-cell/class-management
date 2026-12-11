@@ -322,7 +322,19 @@ export const StaffDesk = React.memo(function StaffDesk({
                     {g}
                   </h3>
                 )}
-                {items.length === 0 && <p className="text-[11px] text-slate-400">{isSettingsMode ? '＋で追加' : '未登録'}</p>}
+                {items.length === 0 &&
+                  (isSettingsMode ? (
+                    <button
+                      type="button"
+                      onClick={() => setForm({ id: null, group: g, label: '', url: '' })}
+                      className="inline-flex items-center gap-1 text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      リンクを追加
+                    </button>
+                  ) : (
+                    <p className="text-[11px] text-slate-400">未登録</p>
+                  ))}
                 <ul className="space-y-0.5">
                   {items.map((l) => (
                     <li key={l.id} className="group/l flex items-center gap-1 min-w-0">
@@ -355,6 +367,17 @@ export const StaffDesk = React.memo(function StaffDesk({
                     </li>
                   ))}
                 </ul>
+                {isSettingsMode && items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setForm({ id: null, group: g, label: '', url: '' })}
+                    aria-label={`${g}にリンクを追加`}
+                    className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-blue-600 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    追加
+                  </button>
+                )}
               </div>
             );
           })}
