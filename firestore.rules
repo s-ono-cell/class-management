@@ -166,6 +166,16 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidInboxItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'text', 'from', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'text', 'from', 'createdAt'])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
+        && data.from is string && data.from.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
     function isValidStaffRecurring(data, userId) {
       return data.keys().hasAll(['ownerId', 'title', 'category', 'month', 'period', 'note', 'lastAddedYear', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['ownerId', 'title', 'category', 'month', 'period', 'note', 'lastAddedYear', 'createdAt', 'updatedAt'])
@@ -445,6 +455,17 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'body', 'date', 'updatedAt']);
         allow delete: if isVerifiedOwner(userId) && isValidId(noteId);
+      }
+
+      match /inboxItems/{itemId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(itemId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(itemId)
+          && isValidInboxItem(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(itemId);
       }
 
       match /staffRecurring/{recId} {

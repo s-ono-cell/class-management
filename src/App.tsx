@@ -15,6 +15,8 @@ import { StudentLogPanel } from './components/StudentLogPanel';
 import { useStudentLogs } from './hooks/useStudentLogs';
 import type { AdminView } from './types/admin';
 import { useStaffCategories } from './hooks/useStaffCategories';
+import { useInbox } from './hooks/useInbox';
+import { InboxBar } from './components/InboxBar';
 import { useStaffExtras } from './hooks/useStaffExtras';
 import { useStaffTasks } from './hooks/useStaffTasks';
 import { useDarkMode } from './hooks/useDarkMode';
@@ -33,6 +35,7 @@ function AuthenticatedWorkspace() {
   );
   const [adminCategory, setAdminCategory] = useState('ALL');
   const { tasks: staffTasks, addTask, updateTask, moveTask, removeTask } = useStaffTasks();
+  const { items: inboxItems, addItem: addInboxItem, removeItem: removeInboxItem } = useInbox();
   const [adminView, setAdminView] = useState<AdminView>('board');
   const { logs: studentLogs, saveLog, removeLog } = useStudentLogs();
   const { notes, recurring, saveNote, removeNote, saveRecurring, markRecurringAdded, removeRecurring } = useStaffExtras();
@@ -226,6 +229,14 @@ function AuthenticatedWorkspace() {
         workMode={workMode}
         onChangeWorkMode={changeWorkMode}
         staffTasks={staffTasks}
+      />
+
+      <InboxBar
+        items={inboxItems}
+        categories={categories}
+        onAdd={addInboxItem}
+        onDone={removeInboxItem}
+        onPromote={addTask}
       />
 
       <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row items-stretch">
