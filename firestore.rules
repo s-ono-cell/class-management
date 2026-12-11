@@ -484,6 +484,33 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId) && isValidId(todoId);
       }
 
+      match /staffLinkGroups/{groupId} {
+        function validGroup(data) {
+          return data.keys().hasOnly(['ownerId', 'name', 'order', 'createdAt', 'updatedAt'])
+            && data.keys().hasAll(['ownerId', 'name', 'order', 'createdAt', 'updatedAt'])
+            && data.ownerId == userId
+            && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+            && data.order is number
+            && data.createdAt is timestamp
+            && data.updatedAt is timestamp;
+        }
+        allow get: if isVerifiedOwner(userId) && isValidId(groupId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(groupId)
+          && validGroup(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(groupId)
+          && validGroup(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'order', 'updatedAt']);
+        allow delete: if isVerifiedOwner(userId) && isValidId(groupId);
+      }
+
       match /staffLinks/{linkId} {
         function validLink(data) {
           return data.keys().hasOnly(['ownerId', 'group', 'label', 'url', 'createdAt', 'updatedAt'])

@@ -396,6 +396,11 @@ function AuthenticatedWorkspace() {
                 isSettingsMode={isSettingsMode}
                 todos={desk.todos}
                 links={desk.links}
+                groups={desk.groups}
+                onAddGroup={desk.addGroup}
+                onRenameGroup={desk.renameGroup}
+                onMoveGroup={desk.moveGroup}
+                onRemoveGroup={desk.removeGroup}
                 onAddTodo={desk.addTodo}
                 onUpdateTodo={desk.updateTodo}
                 onRemoveTodo={desk.removeTodo}

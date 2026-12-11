@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { FaviconImg } from './SidebarMenu';
 import {
-  DEFAULT_LINK_GROUPS,
+  type StaffLinkGroup,
   type StaffLink,
   type StaffLinkInput,
   type StaffTodo,
@@ -12,6 +12,11 @@ interface Props {
   isSettingsMode: boolean;
   todos: StaffTodo[];
   links: StaffLink[];
+  groups: StaffLinkGroup[];
+  onAddGroup: (name: string) => void;
+  onRenameGroup: (id: string, name: string) => void;
+  onMoveGroup: (id: string, dir: -1 | 1) => void;
+  onRemoveGroup: (id: string) => void;
   onAddTodo: (text: string) => void;
   onUpdateTodo: (id: string, patch: { text?: string; done?: boolean }) => void;
   onRemoveTodo: (id: string) => void;
@@ -50,10 +55,68 @@ function TodoText({ text, done, onCommit }: { text: string; done: boolean; onCom
   );
 }
 
+function GroupHeader({
+  name,
+  isFirst,
+  isLast,
+  onRename,
+  onMove,
+  onRemove,
+}: {
+  name: string;
+  isFirst: boolean;
+  isLast: boolean;
+  onRename: (n: string) => void;
+  onMove: (dir: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  const [draft, setDraft] = useState(name);
+  useEffect(() => setDraft(name), [name]);
+  const commit = () => {
+    const n = draft.trim();
+    if (!n || n === name) return setDraft(name);
+    onRename(n);
+  };
+  const btn = 'p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 disabled:cursor-default cursor-pointer';
+  return (
+    <div className="flex items-center gap-0.5 mb-1 border-b border-slate-100 dark:border-slate-800 pb-0.5">
+      <input
+        value={draft}
+        maxLength={40}
+        aria-label="グループ名を編集"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
+          else if (e.key === 'Escape') {
+            setDraft(name);
+            e.currentTarget.blur();
+          }
+        }}
+        className="flex-1 min-w-0 text-[11px] font-semibold bg-transparent rounded px-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-blue-500 focus:outline-none text-slate-600 dark:text-slate-300"
+      />
+      <button type="button" disabled={isFirst} onClick={() => onMove(-1)} aria-label={`${name}を前へ`} className={btn}>
+        <ChevronLeft className="w-3.5 h-3.5" />
+      </button>
+      <button type="button" disabled={isLast} onClick={() => onMove(1)} aria-label={`${name}を後ろへ`} className={btn}>
+        <ChevronRight className="w-3.5 h-3.5" />
+      </button>
+      <button type="button" onClick={onRemove} aria-label={`${name}を削除`} className={`${btn} hover:!text-rose-600`}>
+        <Trash2 className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export const StaffDesk = React.memo(function StaffDesk({
   isSettingsMode,
   todos,
   links,
+  groups: groupDocs,
+  onAddGroup,
+  onRenameGroup,
+  onMoveGroup,
+  onRemoveGroup,
   onAddTodo,
   onUpdateTodo,
   onRemoveTodo,
@@ -65,7 +128,8 @@ export const StaffDesk = React.memo(function StaffDesk({
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [form, setForm] = useState<{ id: string | null; group: string; label: string; url: string } | null>(null);
 
-  const groups = [...DEFAULT_LINK_GROUPS];
+  const [newGroup, setNewGroup] = useState<string | null>(null);
+  const groups = groupDocs.map((g) => g.name);
   links.forEach((l) => {
     if (!groups.includes(l.group)) groups.push(l.group);
   });
@@ -156,23 +220,56 @@ export const StaffDesk = React.memo(function StaffDesk({
               <Plus className="w-4 h-4" />
             </button>
           )}
+          {isSettingsMode && (
+            <button
+              type="button"
+              onClick={() => setNewGroup('')}
+              className="ml-auto px-2 py-0.5 text-xs rounded border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              ＋グループ
+            </button>
+          )}
         </div>
+        {isSettingsMode && newGroup !== null && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (newGroup.trim()) onAddGroup(newGroup);
+              setNewGroup(null);
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 shrink-0"
+          >
+            <input
+              value={newGroup}
+              onChange={(e) => setNewGroup(e.target.value)}
+              placeholder="グループ名（例: 校内LAN、アカウント）"
+              aria-label="新しいグループ名"
+              maxLength={40}
+              autoFocus
+              className={`${inp} flex-1`}
+            />
+            <button type="submit" className="px-2.5 py-1 text-xs font-medium rounded bg-[#EA4335] text-white cursor-pointer">
+              追加
+            </button>
+            <button type="button" onClick={() => setNewGroup(null)} className="text-xs text-slate-500 cursor-pointer">
+              取消
+            </button>
+          </form>
+        )}
         {isSettingsMode && form && (
           <form onSubmit={submitLink} className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-slate-100 dark:border-slate-800 shrink-0">
-            <input
-              list="staff-link-groups"
+            <select
               value={form.group}
               onChange={(e) => setForm({ ...form, group: e.target.value })}
-              placeholder="グループ"
               aria-label="グループ"
-              maxLength={40}
-              className={`${inp} w-28`}
-            />
-            <datalist id="staff-link-groups">
+              className={`${inp} w-36`}
+            >
               {groups.map((g) => (
-                <option key={g} value={g} />
+                <option key={g} value={g}>
+                  {g}
+                </option>
               ))}
-            </datalist>
+            </select>
             <input
               value={form.label}
               onChange={(e) => setForm({ ...form, label: e.target.value })}
@@ -202,9 +299,29 @@ export const StaffDesk = React.memo(function StaffDesk({
             const items = links.filter((l) => l.group === g);
             return (
               <div key={g} className="min-w-0">
-                <h3 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 border-b border-slate-100 dark:border-slate-800 pb-0.5">
-                  {g}
-                </h3>
+                {isSettingsMode && groupDocs.find((d) => d.name === g) ? (
+                  <GroupHeader
+                    name={g}
+                    isFirst={groupDocs[0]?.name === g}
+                    isLast={groupDocs[groupDocs.length - 1]?.name === g}
+                    onRename={(n) => onRenameGroup(groupDocs.find((d) => d.name === g)!.id, n)}
+                    onMove={(dir) => onMoveGroup(groupDocs.find((d) => d.name === g)!.id, dir)}
+                    onRemove={() => {
+                      if (
+                        window.confirm(
+                          items.length > 0
+                            ? `「${g}」と、中のリンク${items.length}件を削除します。よろしいですか？`
+                            : `「${g}」を削除します。よろしいですか？`
+                        )
+                      )
+                        onRemoveGroup(groupDocs.find((d) => d.name === g)!.id);
+                    }}
+                  />
+                ) : (
+                  <h3 className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 border-b border-slate-100 dark:border-slate-800 pb-0.5">
+                    {g}
+                  </h3>
+                )}
                 {items.length === 0 && <p className="text-[11px] text-slate-400">{isSettingsMode ? '＋で追加' : '未登録'}</p>}
                 <ul className="space-y-0.5">
                   {items.map((l) => (
