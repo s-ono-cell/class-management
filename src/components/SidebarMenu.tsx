@@ -96,7 +96,7 @@ function faviconSources(url: string): string[] {
   }
 }
 
-function FaviconImg({ url, className }: { url: string; className?: string }) {
+export function FaviconImg({ url, className }: { url: string; className?: string }) {
   const [idx, setIdx] = useState(0);
   const [prevUrl, setPrevUrl] = useState(url);
   if (prevUrl !== url) {
