@@ -15,6 +15,8 @@ import { StudentLogPanel } from './components/StudentLogPanel';
 import { useStudentLogs } from './hooks/useStudentLogs';
 import type { AdminView } from './types/admin';
 import { useStaffCategories } from './hooks/useStaffCategories';
+import { useStaffDesk } from './hooks/useStaffDesk';
+import { StaffDesk } from './components/StaffDesk';
 import { useInbox } from './hooks/useInbox';
 import { InboxBar } from './components/InboxBar';
 import { useStaffExtras } from './hooks/useStaffExtras';
@@ -36,6 +38,7 @@ function AuthenticatedWorkspace() {
   const [adminCategory, setAdminCategory] = useState('ALL');
   const { tasks: staffTasks, addTask, updateTask, moveTask, removeTask } = useStaffTasks();
   const { items: inboxItems, addItem: addInboxItem, removeItem: removeInboxItem } = useInbox();
+  const desk = useStaffDesk();
   const [adminView, setAdminView] = useState<AdminView>('board');
   const { logs: studentLogs, saveLog, removeLog } = useStudentLogs();
   const { notes, recurring, saveNote, removeNote, saveRecurring, markRecurringAdded, removeRecurring } = useStaffExtras();
@@ -386,6 +389,19 @@ function AuthenticatedWorkspace() {
                 onUpdate={updateTask}
                 onMove={moveTask}
                 onRemove={removeTask}
+              />
+            )}
+            {isAdmin && activeNav.type !== 'timer' && adminView === 'board' && (
+              <StaffDesk
+                isSettingsMode={isSettingsMode}
+                todos={desk.todos}
+                links={desk.links}
+                onAddTodo={desk.addTodo}
+                onUpdateTodo={desk.updateTodo}
+                onRemoveTodo={desk.removeTodo}
+                onClearDone={desk.clearDoneTodos}
+                onSaveLink={desk.saveLink}
+                onRemoveLink={desk.removeLink}
               />
             )}
 

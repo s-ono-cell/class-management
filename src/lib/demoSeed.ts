@@ -110,6 +110,20 @@ export function seedDemoStore(put: (path: string, data: Record<string, unknown>)
     });
   });
 
+  // 校務やること・ファイルリンク
+  ['無線APのファームウェア更新計画', '生徒用Chromebookの貸出台帳を更新', '新入生アカウントの発行リスト作成'].forEach((text, i) => {
+    put(`users/${UID}/staffTodos/demo-stodo-${i + 1}`, { ownerId: UID, text, done: i === 2, createdAt: Timestamp.fromMillis(Date.now() - (3 - i) * 1000), updatedAt: now });
+  });
+  [
+    ['ネットワーク管理', 'ネットワーク構成図', 'https://drive.google.com/drive/folders/demo'],
+    ['ネットワーク管理', 'AP設置場所一覧', 'https://docs.google.com/spreadsheets/d/demo'],
+    ['ネットワーク管理', '無線チャネル', 'https://docs.google.com/presentation/d/demo'],
+    ['生徒端末・アカウント', '端末管理台帳', 'https://docs.google.com/spreadsheets/d/demo2'],
+    ['生徒端末・アカウント', 'アカウント発行手順', 'https://docs.google.com/document/d/demo'],
+  ].forEach(([group, label, url], i) => {
+    put(`users/${UID}/staffLinks/demo-slink-${i + 1}`, { ownerId: UID, group, label, url, createdAt: Timestamp.fromMillis(Date.now() - (5 - i) * 1000), updatedAt: now });
+  });
+
   // 任意タイトルのコマ（教科に連動しない予定・リンク付き）
   put(`users/${UID}/timetableSlots/demo-slot-meeting`, {
     ownerId: UID, day: '水', period: 5, subject: '職員会議',
