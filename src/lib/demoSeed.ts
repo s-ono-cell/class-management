@@ -98,6 +98,25 @@ export function seedDemoStore(put: (path: string, data: Record<string, unknown>)
     body: '■ 概要\n週2回活動。PC室を使用。\n\n■ 年間の流れ\n- 6月 コンテスト申込\n- 11月 文化祭展示\n\n■ 注意点\n- PC室の鍵は職員室で貸出\n', createdAt: now, updatedAt: now,
   });
 
+  // 「あとで」受信箱（放置日数の表示例として古い項目を含める）
+  const DAY = 86400000;
+  [
+    ['名簿の修正（欠席者の欄）', '山田先生', 4],
+    ['体験授業のアンケート用紙を印刷', '', 1],
+    ['プリンタ室の鍵を返却', '生徒（情報研究部）', 0],
+  ].forEach(([text, from, ago], i) => {
+    put(`users/${UID}/inboxItems/demo-inbox-${i + 1}`, {
+      ownerId: UID, text, from, createdAt: Timestamp.fromMillis(Date.now() - Number(ago) * DAY),
+    });
+  });
+
+  // 任意タイトルのコマ（教科に連動しない予定・リンク付き）
+  put(`users/${UID}/timetableSlots/demo-slot-meeting`, {
+    ownerId: UID, day: '水', period: 5, subject: '職員会議',
+    links: [{ id: 'demo-slot-link-1', label: '議事メモ', url: 'https://docs.google.com' }],
+    createdAt: now, updatedAt: now,
+  });
+
   const logs: [number, string, string, string, string, string[], string, boolean][] = [
     [-1, '高1', 'A組', 'T.S', 'student', ['面談', '学習'], '情報Ⅰの課題提出が遅れがち。放課後に10分の個別フォローを実施し、次回の提出日を本人と確認。', true],
     [-3, '高1', 'B組', '12番', 'parent', ['保護者連絡', '欠席・遅刻'], '欠席連絡の電話。体調不良で2日間休み。復帰後に授業プリントを渡す。', false],
