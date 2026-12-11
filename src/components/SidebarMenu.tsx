@@ -87,7 +87,7 @@ function faviconSources(url: string): string[] {
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol)) return [];
     return [
-      `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(u.origin)}&sz=64`,
+      `https://www.google.com/s2/favicons?domain_url=${encodeURIComponent(u.origin + u.pathname)}&sz=64`,
       `${u.origin}/favicon.ico`,
       `https://icons.duckduckgo.com/ip3/${u.hostname}.ico`,
     ];
