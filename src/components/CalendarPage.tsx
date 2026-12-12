@@ -1,0 +1,286 @@
+import React, { useMemo, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { useGoogleCalendar } from '../hooks/useGoogleCalendar';
+import type { CalendarEvent } from '../lib/googleCalendar';
+
+type View = 'month' | 'week' | 'day';
+
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const MAX_MONTH_LINES = 4; // 日付行（先頭の予定を含む）+ 以降の行
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const key = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const sameDay = (a: Date, b: Date) => key(a) === key(b);
+const hm = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+function monthGridStart(d: Date): Date {
+  const first = new Date(d.getFullYear(), d.getMonth(), 1);
+  return addDays(first, -first.getDay());
+}
+function weekStart(d: Date): Date {
+  return addDays(startOfDay(d), -d.getDay());
+}
+
+function Chip({ e, showTime = true, compact = false }: { e: CalendarEvent; showTime?: boolean; compact?: boolean }) {
+  const text = `${showTime && !e.allDay ? `${hm(e.start)} ` : ''}${e.title}`;
+  const cls = `block min-w-0 truncate rounded px-1 text-[11px] leading-[18px] ${compact ? '' : 'w-full'}`;
+  const style: React.CSSProperties = e.allDay
+    ? { backgroundColor: e.color, color: '#fff' }
+    : { color: 'inherit', borderLeft: `3px solid ${e.color}`, backgroundColor: `${e.color}1F` };
+  const body = (
+    <span className={cls} style={style} title={`${e.allDay ? '終日' : `${hm(e.start)}〜${hm(e.end)}`} ${e.title}`}>
+      {text}
+    </span>
+  );
+  return e.link ? (
+    <a href={e.link} target="_blank" rel="noopener noreferrer" className="min-w-0 block hover:opacity-80">
+      {body}
+    </a>
+  ) : (
+    body
+  );
+}
+
+export function CalendarPage() {
+  const [view, setView] = useState<View>('month');
+  const [cursor, setCursor] = useState(() => startOfDay(new Date()));
+  const today = startOfDay(new Date());
+
+  const range = useMemo(() => {
+    if (view === 'month') {
+      const s = monthGridStart(cursor);
+      return { start: s, end: addDays(s, 42) };
+    }
+    if (view === 'week') {
+      const s = weekStart(cursor);
+      return { start: s, end: addDays(s, 7) };
+    }
+    return { start: cursor, end: addDays(cursor, 1) };
+  }, [view, cursor]);
+
+  const { connected, calendars, events, loading, error, connect, toggleCalendar } = useGoogleCalendar(
+    range.start,
+    range.end
+  );
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const e of events) {
+      // 終了が 0:00 ちょうど（または終日の排他的終了）の日には含めない
+      const last = e.end > e.start ? addDays(startOfDay(new Date(e.end.getTime() - 1)), 0) : startOfDay(e.start);
+      for (let d = startOfDay(e.start); d <= last; d = addDays(d, 1)) {
+        const k = key(d);
+        const arr = map.get(k);
+        if (arr) arr.push(e);
+        else map.set(k, [e]);
+      }
+    }
+    map.forEach((arr) => arr.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.getTime() - b.start.getTime()));
+    return map;
+  }, [events]);
+
+  const move = (dir: -1 | 1) => {
+    if (view === 'month') setCursor(new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1));
+    else setCursor(addDays(cursor, dir * (view === 'week' ? 7 : 1)));
+  };
+
+  const title =
+    view === 'month'
+      ? `${cursor.getFullYear()}年${cursor.getMonth() + 1}月`
+      : view === 'week'
+        ? `${range.start.getFullYear()}年${range.start.getMonth() + 1}月${range.start.getDate()}日の週`
+        : `${cursor.getFullYear()}年${cursor.getMonth() + 1}月${cursor.getDate()}日（${WEEKDAYS[cursor.getDay()]}）`;
+
+  const dayNumCls = (d: Date) =>
+    d.getDay() === 0 ? 'text-[#EA4335]' : d.getDay() === 6 ? 'text-[#1A73E8]' : 'text-slate-700 dark:text-slate-200';
+
+  const btn =
+    'px-2.5 py-1 text-xs rounded border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer';
+
+  return (
+    <section className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 lg:flex-1 lg:min-h-0 flex flex-col">
+      <div className="flex flex-wrap items-center gap-2 mb-2">
+        <CalendarDays className="w-4 h-4 text-slate-500" aria-hidden />
+        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 mr-1">カレンダー</h2>
+        {connected && (
+          <>
+            <button type="button" onClick={() => setCursor(today)} className={btn}>
+              今日
+            </button>
+            <button type="button" onClick={() => move(-1)} aria-label="前へ" className={`${btn} !px-1.5`}>
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button type="button" onClick={() => move(1)} aria-label="次へ" className={`${btn} !px-1.5`}>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{title}</span>
+            {loading && <RefreshCw className="w-3.5 h-3.5 text-slate-400 animate-spin" aria-label="読み込み中" />}
+            <div className="ml-auto flex items-center rounded border border-slate-300 dark:border-slate-600 overflow-hidden text-xs" role="tablist">
+              {(['month', 'week', 'day'] as View[]).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v}
+                  onClick={() => setView(v)}
+                  className={`px-3 py-1 cursor-pointer ${
+                    view === v ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300 font-semibold' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {v === 'month' ? '月' : v === 'week' ? '週' : '日'}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {connected && calendars.length > 0 && (
+        <div className="flex flex-wrap gap-x-3 gap-y-1 mb-2">
+          {calendars.map((c) => (
+            <label key={c.id} className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" checked={c.selected} onChange={() => toggleCalendar(c.id)} style={{ accentColor: c.color }} />
+              <span className="inline-block w-2 h-2 rounded-sm" style={{ backgroundColor: c.color }} />
+              <span className="truncate max-w-[10rem]">{c.name}</span>
+            </label>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="text-xs text-rose-600 dark:text-rose-400 mb-2">{error}</p>}
+
+      {!connected ? (
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 py-12 text-center">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Googleカレンダーの予定を読み込みます（読み取り専用）。
+          </p>
+          <button
+            type="button"
+            onClick={() => void connect()}
+            disabled={loading}
+            className="px-4 py-2 text-sm font-medium rounded-md bg-[#1A73E8] text-white hover:bg-[#1765CC] disabled:opacity-60 cursor-pointer"
+          >
+            {loading ? '接続中…' : 'Googleカレンダーを読み込む'}
+          </button>
+          <p className="text-[11px] text-slate-400 max-w-md">
+            予定はこの画面を開いている間だけメモリに保持し、保存しません。許可の確認は、再読み込みのたびに必要です。
+          </p>
+        </div>
+      ) : view === 'month' ? (
+        <div className="flex-1 min-h-0 flex flex-col">
+          <div className="grid grid-cols-7 text-center text-[11px] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            {WEEKDAYS.map((w, i) => (
+              <div key={w} className={`py-1 ${i === 0 ? 'text-[#EA4335]' : i === 6 ? 'text-[#1A73E8]' : ''}`}>
+                {w}
+              </div>
+            ))}
+          </div>
+          <div className="flex-1 min-h-[420px] grid grid-cols-7 grid-rows-6 border-l border-slate-200 dark:border-slate-800">
+            {Array.from({ length: 42 }, (_, i) => {
+              const d = addDays(range.start, i);
+              const list = byDay.get(key(d)) ?? [];
+              const isToday = sameDay(d, today);
+              const inMonth = d.getMonth() === cursor.getMonth();
+              const rest = list.slice(1);
+              const maxRest = MAX_MONTH_LINES - 1;
+              const shown = rest.length > maxRest ? rest.slice(0, maxRest - 1) : rest;
+              const hidden = rest.length - shown.length;
+              return (
+                <div
+                  key={i}
+                  onDoubleClick={() => {
+                    setCursor(d);
+                    setView('day');
+                  }}
+                  className={`min-w-0 overflow-hidden border-r border-b border-slate-200 dark:border-slate-800 p-0.5 ${
+                    inMonth ? '' : 'bg-slate-50 dark:bg-slate-950/40'
+                  }`}
+                >
+                  {/* 1行目: 日付 + 先頭の予定 */}
+                  <div className="flex items-start gap-0.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCursor(d);
+                        setView('day');
+                      }}
+                      aria-label={`${d.getMonth() + 1}月${d.getDate()}日を開く`}
+                      className={`shrink-0 w-[22px] h-[22px] flex items-center justify-center rounded-full text-xs cursor-pointer ${
+                        isToday ? 'bg-[#1A73E8] text-white font-bold' : `${dayNumCls(d)} ${inMonth ? '' : 'opacity-50'} hover:bg-slate-100 dark:hover:bg-slate-800`
+                      }`}
+                    >
+                      {d.getDate() === 1 && !isToday ? <span className="text-[10px] font-semibold">{d.getMonth() + 1}/1</span> : d.getDate()}
+                    </button>
+                    {list[0] && (
+                      <div className="flex-1 min-w-0 pt-[2px]">
+                        <Chip e={list[0]} />
+                      </div>
+                    )}
+                  </div>
+                  {/* 2行目以降: 予定を縦に並べる */}
+                  <div className="space-y-px mt-px">
+                    {shown.map((e) => (
+                      <Chip key={e.id} e={e} />
+                    ))}
+                    {hidden > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCursor(d);
+                          setView('day');
+                        }}
+                        className="text-[10px] text-slate-500 dark:text-slate-400 hover:underline px-1 cursor-pointer"
+                      >
+                        他{hidden}件
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`flex-1 min-h-0 overflow-y-auto grid gap-px bg-slate-200 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 ${
+            view === 'week' ? 'grid-cols-7' : 'grid-cols-1'
+          }`}
+        >
+          {Array.from({ length: view === 'week' ? 7 : 1 }, (_, i) => {
+            const d = addDays(range.start, i);
+            const list = byDay.get(key(d)) ?? [];
+            const isToday = sameDay(d, today);
+            return (
+              <div key={i} className="bg-white dark:bg-slate-900 min-w-0 p-1.5 min-h-[280px]">
+                <div className={`text-xs font-semibold mb-1.5 ${dayNumCls(d)}`}>
+                  <span className={`inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 rounded-full ${isToday ? 'bg-[#1A73E8] text-white' : ''}`}>
+                    {d.getDate()}
+                  </span>
+                  <span className="ml-1 text-[11px] font-normal">{WEEKDAYS[d.getDay()]}</span>
+                </div>
+                <div className="space-y-1">
+                  {list.length === 0 && view === 'day' && <p className="text-xs text-slate-400">予定はありません</p>}
+                  {list.map((e) =>
+                    view === 'day' ? (
+                      <div key={e.id} className="flex items-center gap-2 text-sm">
+                        <span className="w-28 shrink-0 text-xs text-slate-500 tabular-nums">
+                          {e.allDay ? '終日' : `${hm(e.start)}〜${hm(e.end)}`}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <Chip e={e} showTime={false} />
+                        </div>
+                      </div>
+                    ) : (
+                      <Chip key={e.id} e={e} />
+                    )
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
