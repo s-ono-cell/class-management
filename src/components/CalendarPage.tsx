@@ -6,7 +6,7 @@ import type { CalendarEvent } from '../lib/googleCalendar';
 type View = 'month' | 'week' | 'day';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
-const MAX_MONTH_LINES = 4; // 日付行（先頭の予定を含む）+ 以降の行
+const MAX_MONTH_LINES = 6; // セルに表示する予定の最大数（先頭の予定は日付と同じ行）
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -17,6 +17,12 @@ const hm = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0
 function monthGridStart(d: Date): Date {
   const first = new Date(d.getFullYear(), d.getMonth(), 1);
   return addDays(first, -first.getDay());
+}
+/** その月が占める週の数（5〜6）。翌月だけの週は表示しない */
+function monthWeeks(d: Date): number {
+  const first = new Date(d.getFullYear(), d.getMonth(), 1);
+  const days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return Math.ceil((first.getDay() + days) / 7);
 }
 function weekStart(d: Date): Date {
   return addDays(startOfDay(d), -d.getDay());
@@ -46,11 +52,12 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
   const [view, setView] = useState<View>('month');
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
   const today = startOfDay(new Date());
+  const [pop, setPop] = useState<{ x: number; y: number; flip: boolean; list: CalendarEvent[] } | null>(null);
 
   const range = useMemo(() => {
     if (view === 'month') {
       const s = monthGridStart(cursor);
-      return { start: s, end: addDays(s, 42) };
+      return { start: s, end: addDays(s, monthWeeks(cursor) * 7) };
     }
     if (view === 'week') {
       const s = weekStart(cursor);
@@ -191,35 +198,47 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
               </div>
             ))}
           </div>
-          <div className="flex-1 min-h-[420px] grid grid-cols-7 grid-rows-6 border-l border-slate-200 dark:border-slate-800">
-            {Array.from({ length: 42 }, (_, i) => {
+          <div
+            className="flex-1 min-h-[420px] grid grid-cols-7 border-l border-slate-200 dark:border-slate-800"
+            style={{ gridTemplateRows: `repeat(${monthWeeks(cursor)}, minmax(124px, 1fr))` }}
+          >
+            {Array.from({ length: monthWeeks(cursor) * 7 }, (_, i) => {
               const d = addDays(range.start, i);
               const list = byDay.get(key(d)) ?? [];
               const isToday = sameDay(d, today);
               const inMonth = d.getMonth() === cursor.getMonth();
-              const rest = list.slice(1);
-              const maxRest = MAX_MONTH_LINES - 1;
-              const shown = rest.length > maxRest ? rest.slice(0, maxRest - 1) : rest;
-              const hidden = rest.length - shown.length;
+              const shown = list.slice(0, MAX_MONTH_LINES);
+              const hiddenList = list.slice(MAX_MONTH_LINES);
+              const lastIdx = shown.length - 1;
+              const plus = hiddenList.length > 0 && (
+                <span
+                  onMouseEnter={(ev) => {
+                    const r = ev.currentTarget.getBoundingClientRect();
+                    setPop({ x: Math.min(r.left, window.innerWidth - 280), y: r.bottom + 4, flip: r.bottom > window.innerHeight - 220, list: hiddenList });
+                  }}
+                  onMouseLeave={() => setPop(null)}
+                  className="shrink-0 px-1 text-[11px] leading-[18px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 cursor-default"
+                >
+                  +{hiddenList.length}
+                </span>
+              );
+              const openDay = () => {
+                setCursor(d);
+                setView('day');
+              };
               return (
                 <div
                   key={i}
-                  onDoubleClick={() => {
-                    setCursor(d);
-                    setView('day');
-                  }}
-                  className={`min-w-0 overflow-hidden border-r border-b border-slate-200 dark:border-slate-800 p-0.5 ${
+                  onDoubleClick={openDay}
+                  className={`min-w-0 border-r border-b border-slate-200 dark:border-slate-800 p-0.5 ${
                     inMonth ? '' : 'bg-slate-50 dark:bg-slate-950/40'
                   }`}
                 >
-                  {/* 1行目: 日付 + 先頭の予定 */}
+                  {/* 1行目: 日付 + 先頭の予定（最後の行なら +N も） */}
                   <div className="flex items-start gap-0.5 min-w-0">
                     <button
                       type="button"
-                      onClick={() => {
-                        setCursor(d);
-                        setView('day');
-                      }}
+                      onClick={openDay}
                       aria-label={`${d.getMonth() + 1}月${d.getDate()}日を開く`}
                       className={`shrink-0 w-[22px] h-[22px] flex items-center justify-center rounded-full text-xs cursor-pointer ${
                         isToday ? 'bg-[#1A73E8] text-white font-bold' : `${dayNumCls(d)} ${inMonth ? '' : 'opacity-50'} hover:bg-slate-100 dark:hover:bg-slate-800`
@@ -227,29 +246,23 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
                     >
                       {d.getDate() === 1 && !isToday ? <span className="text-[10px] font-semibold">{d.getMonth() + 1}/1</span> : d.getDate()}
                     </button>
-                    {list[0] && (
+                    {shown[0] && (
                       <div className="flex-1 min-w-0 pt-[2px]">
-                        <Chip e={list[0]} />
+                        <Chip e={shown[0]} />
                       </div>
                     )}
+                    {lastIdx === 0 && plus}
                   </div>
-                  {/* 2行目以降: 予定を縦に並べる */}
+                  {/* 2行目以降: 予定を縦に並べる。最後の行の右に +N */}
                   <div className="space-y-px mt-px">
-                    {shown.map((e) => (
-                      <Chip key={e.id} e={e} />
+                    {shown.slice(1).map((e, idx) => (
+                      <div key={e.id} className="flex items-start gap-0.5 min-w-0">
+                        <div className="flex-1 min-w-0">
+                          <Chip e={e} />
+                        </div>
+                        {idx + 1 === lastIdx && plus}
+                      </div>
                     ))}
-                    {hidden > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCursor(d);
-                          setView('day');
-                        }}
-                        className="text-[10px] text-slate-500 dark:text-slate-400 hover:underline px-1 cursor-pointer"
-                      >
-                        他{hidden}件
-                      </button>
-                    )}
                   </div>
                 </div>
               );
@@ -294,6 +307,16 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
               </div>
             );
           })}
+        </div>
+      )}
+      {pop && (
+        <div
+          className="fixed z-50 w-[270px] rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg p-1.5 space-y-px pointer-events-none"
+          style={{ left: pop.x, top: pop.flip ? undefined : pop.y, bottom: pop.flip ? window.innerHeight - pop.y + 24 : undefined }}
+        >
+          {pop.list.map((e) => (
+            <Chip key={e.id} e={e} />
+          ))}
         </div>
       )}
     </section>
