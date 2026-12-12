@@ -61,7 +61,13 @@ function LinkIcon({ link }: { link: StaffLink }) {
   if (link.icon === FAVICON_ICON) return <FaviconImg url={link.url} className="w-3.5 h-3.5 shrink-0" />;
   const opt = getMenuIconOption(link.icon);
   if (opt) return <opt.Icon className={`w-3.5 h-3.5 shrink-0 ${opt.colorClass}`} />;
-  return <span className="w-3.5 shrink-0" aria-hidden />;
+  // 「文字」: ラベルの先頭の1文字（絵文字も可。例:「🔥Firebase」）
+  const first = Array.from(link.label.trim())[0] ?? '';
+  return (
+    <span className="w-3.5 shrink-0 text-center text-[11px] leading-none font-semibold text-slate-500" aria-hidden>
+      {first}
+    </span>
+  );
 }
 
 function GroupHeader({
