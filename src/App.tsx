@@ -437,7 +437,7 @@ function AuthenticatedWorkspace() {
               />
             )}
 
-            {activeNav.type === 'calendar' && <CalendarPage />}
+            {activeNav.type === 'calendar' && <CalendarPage isSettingsMode={isSettingsMode} />}
 
             <div className={activeNav.type === 'timer' ? 'block' : 'hidden'}>
               <TimerView isActive={activeNav.type === 'timer'} />

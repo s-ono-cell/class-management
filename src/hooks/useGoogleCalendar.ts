@@ -9,6 +9,29 @@ import {
   type CalendarInfo,
 } from '../lib/googleCalendar';
 
+const SELECTED_KEY = 'infodesk_cal_selected';
+const loadSaved = (): string[] | null => {
+  try {
+    const raw = localStorage.getItem(SELECTED_KEY);
+    const arr = raw ? JSON.parse(raw) : null;
+    return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === 'string') : null;
+  } catch {
+    return null;
+  }
+};
+const saveSelected = (cals: CalendarInfo[]) => {
+  try {
+    localStorage.setItem(SELECTED_KEY, JSON.stringify(cals.filter((c) => c.selected).map((c) => c.id)));
+  } catch {
+    /* ignore */
+  }
+};
+/** 保存済みの選択（この端末のみ）を反映。未保存なら Google 側の既定（メイン等） */
+const applySaved = (cals: CalendarInfo[]): CalendarInfo[] => {
+  const saved = loadSaved();
+  return saved ? cals.map((c) => ({ ...c, selected: saved.includes(c.id) })) : cals;
+};
+
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
@@ -57,13 +80,13 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
     try {
       if (isDemo) {
         const d = demoData(addDays(startOfDay(new Date()), -35));
-        setCalendars(d.calendars);
+        setCalendars(applySaved(d.calendars));
         setConnected(true);
         return;
       }
       const t = await requestCalendarToken();
       tokenRef.current = t;
-      setCalendars(await fetchCalendarList(t.token));
+      setCalendars(applySaved(await fetchCalendarList(t.token)));
       setConnected(true);
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
@@ -80,7 +103,19 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
   }, [isDemo]);
 
   const toggleCalendar = useCallback((id: string) => {
-    setCalendars((prev) => prev.map((c) => (c.id === id ? { ...c, selected: !c.selected } : c)));
+    setCalendars((prev) => {
+      const next = prev.map((c) => (c.id === id ? { ...c, selected: !c.selected } : c));
+      saveSelected(next);
+      return next;
+    });
+  }, []);
+
+  const setAllCalendars = useCallback((selected: boolean) => {
+    setCalendars((prev) => {
+      const next = prev.map((c) => ({ ...c, selected }));
+      saveSelected(next);
+      return next;
+    });
   }, []);
 
   const selectedKey = calendars.filter((c) => c.selected).map((c) => c.id).join('|');
@@ -131,5 +166,5 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, fromKey, toKey, selectedKey, isDemo]);
 
-  return { connected, calendars, events, loading, error, connect, toggleCalendar };
+  return { connected, calendars, events, loading, error, connect, toggleCalendar, setAllCalendars };
 }
