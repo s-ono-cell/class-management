@@ -55,6 +55,7 @@ function demoData(from: Date): { calendars: CalendarInfo[]; events: CalendarEven
     if (dow === 3) mk(calendars[0], 'ネットワーク定期点検', day, 15);
     if (dow === 3 && i % 14 < 7) mk(calendars[0], '情報科会議', day, 13);
     if (dow === 5) mk(calendars[1], '職員会議', day, 15);
+    if (i === 38) ['朝学習', '1限 授業', '2限 授業', '3限 授業', '昼 打合せ', '5限 授業', '放課後 面談', '部活動'].forEach((t, k) => mk(calendars[0], t, day, 8 + k));
     if (i % 17 === 4) mk(calendars[1], '学校説明会', day, null, 1);
     if (i % 23 === 9) mk(calendars[2], '祝日', day, null, 1);
   }
