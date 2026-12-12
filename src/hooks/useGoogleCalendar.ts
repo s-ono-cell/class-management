@@ -3,15 +3,17 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   CalendarAuthError,
   fetchCalendarList,
-  clearToken,
   fetchEvents,
+  getCachedCalendars,
+  getCachedEvents,
   getCalendarToken,
   peekToken,
+  putCachedCalendars,
+  putCachedEvents,
   type CalendarEvent,
   type CalendarInfo,
 } from '../lib/googleCalendar';
 
-const LINKED_KEY = 'infodesk_cal_linked';
 const SELECTED_KEY = 'infodesk_cal_selected';
 const loadSaved = (): string[] | null => {
   try {
@@ -65,21 +67,39 @@ function demoData(from: Date): { calendars: CalendarInfo[]; events: CalendarEven
   return { calendars, events };
 }
 
-/** Googleカレンダー（読み取り専用）。トークン・予定はメモリのみに保持し、保存しない */
+/**
+ * Googleカレンダー（読み取り専用）。
+ * 予定はこの端末にキャッシュし、通常はキャッシュを表示する。最新にするときは refresh()（更新ボタン）。
+ * トークンは必要なときだけ取得する（メモリのみ）。
+ */
 export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
   const { isDemo } = useAuth();
-  const tokenRef = useRef<{ token: string; expiresAt: number } | null>(null);
-  const [connected, setConnected] = useState(false);
-  const [calendars, setCalendars] = useState<CalendarInfo[]>([]);
+  const [calendars, setCalendars] = useState<CalendarInfo[]>(() => {
+    if (isDemo) return [];
+    const c = getCachedCalendars();
+    return c ? applySaved(c) : [];
+  });
+  const [connected, setConnected] = useState<boolean>(() => !isDemo && getCachedCalendars() !== null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(false);
-  const [tokenVersion, setTokenVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
   const fromKey = rangeStart.getTime();
   const toKey = rangeEnd.getTime();
+  const calsRef = useRef(calendars);
+  calsRef.current = calendars;
 
-  const connect = useCallback(async (interactive = true) => {
+  const messageOf = (err: unknown): string => {
+    const code = (err as { code?: string })?.code ?? '';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return '許可がキャンセルされました。';
+    if (err instanceof CalendarAuthError) return '接続を確認できませんでした。「更新」を押してください。';
+    return err instanceof Error && err.message ? `取得できませんでした: ${err.message}` : '取得できませんでした。';
+  };
+
+  /** 初回接続（キャッシュがないとき） */
+  const connect = useCallback(async () => {
     setError(null);
     setLoading(true);
     try {
@@ -89,59 +109,43 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
         setConnected(true);
         return;
       }
-      const t = await getCalendarToken(interactive);
-      tokenRef.current = t;
-      setCalendars(applySaved(await fetchCalendarList(t.token)));
+      const t = await getCalendarToken(true);
+      const list = await fetchCalendarList(t.token);
+      putCachedCalendars(list);
+      setCalendars(applySaved(list));
       setConnected(true);
-      try {
-        localStorage.setItem(LINKED_KEY, '1');
-      } catch {
-        /* ignore */
-      }
     } catch (err) {
-      if (!interactive) return; // 自動接続の失敗は静かに無視（ボタンで接続できる）
-      const code = (err as { code?: string })?.code ?? '';
-      setError(
-        code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
-          ? '許可がキャンセルされました。'
-          : err instanceof Error && err.message
-            ? `接続できませんでした: ${err.message}`
-            : '接続できませんでした。'
-      );
+      setError(messageOf(err));
     } finally {
       setLoading(false);
     }
   }, [isDemo]);
 
-  // 画面を開いたとき: 有効なトークンがあれば即接続。前回接続済みなら静かに更新を試みる
-  useEffect(() => {
+  /** 最新にする: 表示中の期間を、選択中のカレンダーすべてについて取り直す */
+  const refresh = useCallback(async () => {
     if (isDemo) return;
-    let linked = false;
+    setError(null);
+    setNotice(null);
+    setLoading(true);
     try {
-      linked = localStorage.getItem(LINKED_KEY) === '1';
-    } catch {
-      /* ignore */
+      const t = await getCalendarToken(true);
+      const list = applySaved(await fetchCalendarList(t.token));
+      // 選択状態は保持しつつ、名前・色・新規カレンダーを更新
+      const prevSel = new Map(calsRef.current.map((c) => [c.id, c.selected]));
+      const merged = list.map((c) => (prevSel.has(c.id) ? { ...c, selected: prevSel.get(c.id) as boolean } : c));
+      putCachedCalendars(merged);
+      setCalendars(merged);
+      const selected = merged.filter((c) => c.selected);
+      const ev = await fetchEvents(t.token, selected, new Date(fromKey), new Date(toKey));
+      selected.forEach((c) => putCachedEvents(c.id, fromKey, toKey, ev));
+      setEvents(ev);
+      setLastUpdated(Date.now());
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setLoading(false);
     }
-    if (peekToken() || linked) void connect(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isDemo]);
-
-  // 期限の5分前に、静かにトークンを更新（画面を開いている間つながり続ける）
-  useEffect(() => {
-    if (!connected || isDemo) return;
-    const t = peekToken();
-    if (!t) return;
-    const ms = Math.max(30_000, t.expiresAt - Date.now() - 5 * 60_000);
-    const id = window.setTimeout(() => {
-      getCalendarToken(false, true)
-        .then((nt) => {
-          tokenRef.current = nt;
-          setTokenVersion((v) => v + 1);
-        })
-        .catch(() => undefined);
-    }, ms);
-    return () => window.clearTimeout(id);
-  }, [connected, isDemo, tokenVersion]);
+  }, [isDemo, fromKey, toKey]);
 
   const toggleCalendar = useCallback((id: string) => {
     setCalendars((prev) => {
@@ -161,9 +165,10 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
 
   const selectedKey = calendars.filter((c) => c.selected).map((c) => c.id).join('|');
 
+  // 表示用データ: まずキャッシュ。無い分だけ、トークンが静かに取れたときに取得
   useEffect(() => {
     if (!connected) return;
-    const selected = calendars.filter((c) => c.selected);
+    const selected = calsRef.current.filter((c) => c.selected);
     const from = new Date(fromKey);
     const to = new Date(toKey);
     if (isDemo) {
@@ -172,35 +177,37 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
       setEvents(all.filter((e) => ids.has(e.calendarId) && e.start < to && e.end > from));
       return;
     }
+    const cachedEvents: CalendarEvent[] = [];
+    const missing: CalendarInfo[] = [];
+    let oldest = Infinity;
+    for (const c of selected) {
+      const hit = getCachedEvents(c.id, fromKey, toKey);
+      if (hit) {
+        cachedEvents.push(...hit.events);
+        oldest = Math.min(oldest, hit.at);
+      } else {
+        missing.push(c);
+      }
+    }
+    setEvents(cachedEvents);
+    setLastUpdated(Number.isFinite(oldest) ? oldest : null);
+    if (missing.length === 0) {
+      setNotice(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
-    const ensure = async () => {
-      const cur = peekToken();
-      if (cur && cur.expiresAt - Date.now() > 30_000) return cur;
-      return getCalendarToken(false); // 期限切れなら静かに更新
-    };
-    ensure()
-      .then((t) => {
-        tokenRef.current = t;
-        return fetchEvents(t.token, selected, from, to);
-      })
-      .then((ev) => {
-        if (!cancelled) {
-          setEvents(ev);
-          setError(null);
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof CalendarAuthError) {
-          tokenRef.current = null;
-          clearToken();
-          setConnected(false);
-          setEvents([]);
-          setError('接続の有効期限が切れました。もう一度「読み込む」を押してください。');
-          return;
-        }
-        setError(err instanceof Error ? err.message : '取得に失敗しました。');
+    (async () => {
+      const t = peekToken() ?? (await getCalendarToken(false));
+      const ev = await fetchEvents(t.token, missing, from, to);
+      missing.forEach((c) => putCachedEvents(c.id, fromKey, toKey, ev));
+      if (cancelled) return;
+      setEvents([...cachedEvents, ...ev]);
+      setLastUpdated(Date.now());
+      setNotice(null);
+    })()
+      .catch(() => {
+        if (!cancelled) setNotice('この期間の予定は未取得です。「更新」を押すと取得します。');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -208,8 +215,7 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected, fromKey, toKey, selectedKey, isDemo]);
 
-  return { connected, calendars, events, loading, error, connect, toggleCalendar, setAllCalendars };
+  return { connected, calendars, events, loading, error, notice, lastUpdated, connect, refresh, toggleCalendar, setAllCalendars };
 }

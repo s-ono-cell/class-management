@@ -197,3 +197,96 @@ export async function fetchEvents(
   );
   return out;
 }
+
+// ---- 端末内キャッシュ（この端末のブラウザのみ。ログアウト時に削除） ----
+const CACHE_KEY = 'infodesk_cal_cache_v1';
+const CACHE_MAX_AGE = 30 * 24 * 3600 * 1000;
+const CACHE_MAX_ENTRIES = 150;
+
+interface SerEvent extends Omit<CalendarEvent, 'start' | 'end'> {
+  start: number;
+  end: number;
+}
+interface CacheEntry {
+  from: number;
+  to: number;
+  at: number;
+  events: SerEvent[];
+}
+interface CacheShape {
+  calendars: CalendarInfo[] | null;
+  entries: Record<string, CacheEntry>;
+}
+
+function readCache(): CacheShape {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) {
+      const c = JSON.parse(raw) as CacheShape;
+      if (c && typeof c === 'object' && c.entries) return c;
+    }
+  } catch {
+    /* ignore */
+  }
+  return { calendars: null, entries: {} };
+}
+function writeCache(c: CacheShape) {
+  try {
+    const now = Date.now();
+    const keys = Object.keys(c.entries)
+      .filter((k) => now - c.entries[k].at < CACHE_MAX_AGE)
+      .sort((a, b) => c.entries[b].at - c.entries[a].at)
+      .slice(0, CACHE_MAX_ENTRIES);
+    const entries: Record<string, CacheEntry> = {};
+    keys.forEach((k) => (entries[k] = c.entries[k]));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ...c, entries }));
+  } catch {
+    /* 容量超過などは無視（キャッシュなしで動く） */
+  }
+}
+
+export const clearCalendarCache = () => {
+  try {
+    localStorage.removeItem(CACHE_KEY);
+    localStorage.removeItem('infodesk_cal_linked');
+  } catch {
+    /* ignore */
+  }
+};
+
+export const getCachedCalendars = (): CalendarInfo[] | null => readCache().calendars;
+export const putCachedCalendars = (calendars: CalendarInfo[]) => {
+  const c = readCache();
+  c.calendars = calendars;
+  writeCache(c);
+};
+
+/** 指定期間を覆うキャッシュがあれば、その範囲の予定を返す（古さ `at` も） */
+export function getCachedEvents(calendarId: string, from: number, to: number): { events: CalendarEvent[]; at: number } | null {
+  const c = readCache();
+  let best: CacheEntry | null = null;
+  for (const [k, e] of Object.entries(c.entries)) {
+    if (!k.startsWith(`${calendarId}|`)) continue;
+    if (e.from <= from && e.to >= to && (!best || e.at > best.at)) best = e;
+  }
+  if (!best) return null;
+  return {
+    at: best.at,
+    events: best.events
+      .map((e) => ({ ...e, start: new Date(e.start), end: new Date(e.end) }))
+      .filter((e) => e.start.getTime() < to && e.end.getTime() > from),
+  };
+}
+
+export function putCachedEvents(calendarId: string, from: number, to: number, events: CalendarEvent[]) {
+  const c = readCache();
+  c.entries[`${calendarId}|${from}|${to}`] = {
+    from,
+    to,
+    at: Date.now(),
+    events: events
+      .filter((e) => e.calendarId === calendarId)
+      .map((e) => ({ ...e, start: e.start.getTime(), end: e.end.getTime() })),
+  };
+  writeCache(c);
+}

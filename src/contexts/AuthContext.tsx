@@ -1,3 +1,4 @@
+import { clearCalendarCache } from '../lib/googleCalendar';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   onAuthStateChanged,
@@ -119,6 +120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOutUser = useCallback(async () => {
     setAuthError(null);
+    clearCalendarCache();
     if (isDemoMode()) {
       localStorage.removeItem(DEMO_FLAG);
       window.location.reload();
