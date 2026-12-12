@@ -42,7 +42,7 @@ function Chip({ e, showTime = true, compact = false }: { e: CalendarEvent; showT
   );
 }
 
-export function CalendarPage() {
+export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
   const [view, setView] = useState<View>('month');
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
   const today = startOfDay(new Date());
@@ -59,7 +59,7 @@ export function CalendarPage() {
     return { start: cursor, end: addDays(cursor, 1) };
   }, [view, cursor]);
 
-  const { connected, calendars, events, loading, error, connect, toggleCalendar } = useGoogleCalendar(
+  const { connected, calendars, events, loading, error, connect, toggleCalendar, setAllCalendars } = useGoogleCalendar(
     range.start,
     range.end
   );
@@ -136,18 +136,33 @@ export function CalendarPage() {
         )}
       </div>
 
-      {connected && calendars.length > 0 && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 mb-2">
-          {calendars.map((c) => (
-            <label key={c.id} className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
-              <input type="checkbox" checked={c.selected} onChange={() => toggleCalendar(c.id)} style={{ accentColor: c.color }} />
-              <span className="inline-block w-2 h-2 rounded-sm" style={{ backgroundColor: c.color }} />
-              <span className="truncate max-w-[10rem]">{c.name}</span>
-            </label>
-          ))}
+      {connected && isSettingsMode && calendars.length > 0 && (
+        <div className="mb-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/40 p-2">
+          <div className="flex items-center gap-3 mb-1">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">表示するカレンダー</span>
+            <button type="button" onClick={() => setAllCalendars(true)} className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+              すべて選択
+            </button>
+            <button type="button" onClick={() => setAllCalendars(false)} className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+              すべて解除
+            </button>
+            <span className="text-[10px] text-slate-400">この端末に保存されます</span>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 max-h-32 overflow-y-auto">
+            {calendars.map((c) => (
+              <label key={c.id} className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input type="checkbox" checked={c.selected} onChange={() => toggleCalendar(c.id)} style={{ accentColor: c.color }} />
+                <span className="inline-block w-2 h-2 rounded-sm" style={{ backgroundColor: c.color }} />
+                <span className="truncate max-w-[12rem]">{c.name}</span>
+              </label>
+            ))}
+          </div>
         </div>
       )}
 
+      {connected && !isSettingsMode && calendars.length > 0 && !calendars.some((c) => c.selected) && (
+        <p className="text-xs text-slate-500 mb-2">表示するカレンダーがありません。設定モードで選んでください。</p>
+      )}
       {error && <p className="text-xs text-rose-600 dark:text-rose-400 mb-2">{error}</p>}
 
       {!connected ? (
