@@ -41,7 +41,22 @@ export async function requestCalendarToken(): Promise<{ token: string; expiresAt
 async function api<T>(token: string, path: string): Promise<T> {
   const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 401) throw new CalendarAuthError('認証の有効期限が切れました');
-  if (!res.ok) throw new Error(`カレンダーの取得に失敗しました (${res.status})`);
+  if (!res.ok) {
+    let reason = '';
+    try {
+      const j = (await res.json()) as { error?: { message?: string; errors?: { reason?: string }[]; status?: string } };
+      reason = j.error?.errors?.[0]?.reason || j.error?.status || '';
+      if (reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(j.error?.message ?? '')) {
+        throw new Error('Google Calendar API が、このプロジェクトで有効になっていません（GCPで有効化してください）');
+      }
+      if (reason === 'insufficientPermissions' || reason === 'PERMISSION_DENIED') {
+        throw new Error('カレンダーの閲覧が許可されていません（許可の画面で、カレンダーにチェックが入っているか確認してください）');
+      }
+    } catch (e) {
+      if (e instanceof Error && !(e instanceof SyntaxError)) throw e;
+    }
+    throw new Error(`カレンダーの取得に失敗しました (${res.status}${reason ? `: ${reason}` : ''})`);
+  }
   return (await res.json()) as T;
 }
 
