@@ -17,6 +17,7 @@ import type { AdminView } from './types/admin';
 import { useStaffCategories } from './hooks/useStaffCategories';
 import { useStaffDesk } from './hooks/useStaffDesk';
 import { StaffDesk } from './components/StaffDesk';
+import { CalendarPage } from './components/CalendarPage';
 import { useInbox } from './hooks/useInbox';
 import { InboxBar } from './components/InboxBar';
 import { useStaffExtras } from './hooks/useStaffExtras';
@@ -187,6 +188,9 @@ function AuthenticatedWorkspace() {
   const handleSelectTimer = useCallback(() => {
     setActiveNav({ type: 'timer' });
   }, []);
+  const handleSelectCalendar = useCallback(() => {
+    setActiveNav({ type: 'calendar' });
+  }, []);
 
   const handleRemoveSubject = useCallback(
     (subjectId: string) => {
@@ -205,6 +209,7 @@ function AuthenticatedWorkspace() {
     return subjects.find((s) => s.id === activeNav.subjectId) ?? null;
   }, [activeNav, subjects]);
 
+  const isMainView = activeNav.type !== 'timer' && activeNav.type !== 'calendar';
   const isWorkspaceActive =
     activeNav.type === 'workspace' || (activeNav.type === 'subject' && !selectedSubject);
 
@@ -251,6 +256,7 @@ function AuthenticatedWorkspace() {
           onSelectWorkspace={handleSelectWorkspace}
           onSelectSubject={handleSelectSubject}
           onSelectTimer={handleSelectTimer}
+          onSelectCalendar={handleSelectCalendar}
           subjects={subjects}
           progressRecords={progressRecords}
           onAddSubject={addSubject}
@@ -362,13 +368,13 @@ function AuthenticatedWorkspace() {
               </div>
             </div>
 
-            {isAdmin && activeNav.type !== 'timer' && adminView === 'notes' && (
+            {isAdmin && isMainView && adminView === 'notes' && (
               <StaffNotes notes={notes} onSave={saveNote} onRemove={removeNote} />
             )}
-            {isAdmin && activeNav.type !== 'timer' && adminView === 'students' && (
+            {isAdmin && isMainView && adminView === 'students' && (
               <StudentLogPanel logs={studentLogs} onSave={saveLog} onRemove={removeLog} />
             )}
-            {isAdmin && activeNav.type !== 'timer' && adminView === 'lastyear' && (
+            {isAdmin && isMainView && adminView === 'lastyear' && (
               <LastYearPanel
                 tasks={staffTasks}
                 categories={categories}
@@ -379,7 +385,7 @@ function AuthenticatedWorkspace() {
                 onRemoveRecurring={removeRecurring}
               />
             )}
-            {isAdmin && activeNav.type !== 'timer' && adminView === 'board' && (
+            {isAdmin && isMainView && adminView === 'board' && (
               <StaffBoard
                 isSettingsMode={isSettingsMode}
                 tasks={staffTasks}
@@ -391,7 +397,7 @@ function AuthenticatedWorkspace() {
                 onRemove={removeTask}
               />
             )}
-            {isAdmin && activeNav.type !== 'timer' && adminView === 'board' && (
+            {isAdmin && isMainView && adminView === 'board' && (
               <StaffDesk
                 isSettingsMode={isSettingsMode}
                 todos={desk.todos}
@@ -430,6 +436,8 @@ function AuthenticatedWorkspace() {
                 onReorderUnitPlanItems={reorderUnitPlanItems}
               />
             )}
+
+            {activeNav.type === 'calendar' && <CalendarPage />}
 
             <div className={activeNav.type === 'timer' ? 'block' : 'hidden'}>
               <TimerView isActive={activeNav.type === 'timer'} />
