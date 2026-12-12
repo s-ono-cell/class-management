@@ -513,9 +513,10 @@ service cloud.firestore {
 
       match /staffLinks/{linkId} {
         function validLink(data) {
-          return data.keys().hasOnly(['ownerId', 'group', 'label', 'url', 'icon', 'createdAt', 'updatedAt'])
+          return data.keys().hasOnly(['ownerId', 'group', 'label', 'url', 'icon', 'order', 'createdAt', 'updatedAt'])
             && data.keys().hasAll(['ownerId', 'group', 'label', 'url', 'createdAt', 'updatedAt'])
             && (!('icon' in data) || (data.icon is string && data.icon.size() <= 40))
+            && (!('order' in data) || data.order is number)
             && data.ownerId == userId
             && data.group is string && data.group.size() >= 1 && data.group.size() <= 40
             && data.label is string && data.label.size() >= 1 && data.label.size() <= 80
@@ -536,7 +537,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['group', 'label', 'url', 'icon', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['group', 'label', 'url', 'icon', 'order', 'updatedAt']);
         allow delete: if isVerifiedOwner(userId) && isValidId(linkId);
       }
 

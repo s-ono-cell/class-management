@@ -407,6 +407,7 @@ function AuthenticatedWorkspace() {
                 onClearDone={desk.clearDoneTodos}
                 onSaveLink={desk.saveLink}
                 onRemoveLink={desk.removeLink}
+                onMoveLink={desk.moveLink}
               />
             )}
 

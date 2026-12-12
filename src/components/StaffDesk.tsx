@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { FAVICON_ICON, FaviconImg, MenuIconPicker } from './SidebarMenu';
 import { getMenuIconOption } from '../lib/menuIcons';
 import {
@@ -24,6 +24,7 @@ interface Props {
   onClearDone: () => void;
   onSaveLink: (id: string | null, input: StaffLinkInput) => void;
   onRemoveLink: (id: string) => void;
+  onMoveLink: (id: string, dir: -1 | 1) => void;
 }
 
 function TodoText({ text, done, onCommit }: { text: string; done: boolean; onCommit: (t: string) => void }) {
@@ -131,6 +132,7 @@ export const StaffDesk = React.memo(function StaffDesk({
   onClearDone,
   onSaveLink,
   onRemoveLink,
+  onMoveLink,
 }: Props) {
   const [draft, setDraft] = useState('');
   const [onlyOpen, setOnlyOpen] = useState(false);
@@ -347,7 +349,7 @@ export const StaffDesk = React.memo(function StaffDesk({
                     <p className="text-[11px] text-slate-400">未登録</p>
                   ))}
                 <ul className="space-y-0.5">
-                  {items.map((l) => (
+                  {items.map((l, idx) => (
                     <li key={l.id} className="group/l flex items-center gap-1 min-w-0">
                       <a
                         href={l.url}
@@ -365,6 +367,28 @@ export const StaffDesk = React.memo(function StaffDesk({
                         <span className="truncate">{l.label}</span>
                         {isSettingsMode && <Pencil className="w-3 h-3 shrink-0 text-slate-400" />}
                       </a>
+                      {isSettingsMode && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => onMoveLink(l.id, -1)}
+                            aria-label={`${l.label}を上へ`}
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 disabled:cursor-default cursor-pointer shrink-0"
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === items.length - 1}
+                            onClick={() => onMoveLink(l.id, 1)}
+                            aria-label={`${l.label}を下へ`}
+                            className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-30 disabled:cursor-default cursor-pointer shrink-0"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                       {isSettingsMode && (
                         <button
                           type="button"
