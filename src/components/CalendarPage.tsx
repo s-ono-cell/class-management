@@ -66,7 +66,7 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
     return { start: cursor, end: addDays(cursor, 1) };
   }, [view, cursor]);
 
-  const { connected, calendars, events, loading, error, connect, toggleCalendar, setAllCalendars } = useGoogleCalendar(
+  const { connected, calendars, events, loading, error, notice, lastUpdated, connect, refresh, toggleCalendar, setAllCalendars } = useGoogleCalendar(
     range.start,
     range.end
   );
@@ -122,7 +122,21 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
               <ChevronRight className="w-4 h-4" />
             </button>
             <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{title}</span>
-            {loading && <RefreshCw className="w-3.5 h-3.5 text-slate-400 animate-spin" aria-label="読み込み中" />}
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              disabled={loading}
+              title="Googleカレンダーから最新の予定を取得"
+              className={`${btn} inline-flex items-center gap-1 disabled:opacity-60`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden />
+              更新
+            </button>
+            {lastUpdated && (
+              <span className="text-[10px] text-slate-400 tabular-nums" title="この端末に保存された予定の取得時刻">
+                {new Date(lastUpdated).getMonth() + 1}/{new Date(lastUpdated).getDate()} {hm(new Date(lastUpdated))} 時点
+              </span>
+            )}
             <div className="ml-auto flex items-center rounded border border-slate-300 dark:border-slate-600 overflow-hidden text-xs" role="tablist">
               {(['month', 'week', 'day'] as View[]).map((v) => (
                 <button
@@ -170,6 +184,7 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
       {connected && !isSettingsMode && calendars.length > 0 && !calendars.some((c) => c.selected) && (
         <p className="text-xs text-slate-500 mb-2">表示するカレンダーがありません。設定モードで選んでください。</p>
       )}
+      {notice && <p className="text-xs text-amber-700 dark:text-amber-400 mb-2">{notice}</p>}
       {error && <p className="text-xs text-rose-600 dark:text-rose-400 mb-2">{error}</p>}
 
       {!connected ? (
@@ -186,7 +201,7 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
             {loading ? '接続中…' : 'Googleカレンダーを読み込む'}
           </button>
           <p className="text-[11px] text-slate-400 max-w-md">
-            予定は、この画面を開いている間だけメモリに保持し、保存しません。接続は自動で更新されます。切れたときだけ、もう一度ボタンを押してください。
+            取得した予定は、この端末のブラウザに保存し、次回からは保存分を表示します。最新にしたいときは「更新」を押してください。ログアウトすると、保存分は削除されます。
           </p>
         </div>
       ) : view === 'month' ? (
