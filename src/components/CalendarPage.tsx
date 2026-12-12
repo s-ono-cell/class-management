@@ -234,7 +234,7 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
                     inMonth ? '' : 'bg-slate-50 dark:bg-slate-950/40'
                   }`}
                 >
-                  {/* 1行目: 日付 + 先頭の予定（最後の行なら +N も） */}
+                  {/* 左: 日付の列 / 右: 予定を縦一列に（左端が揃う）。最後の行の右に +N */}
                   <div className="flex items-start gap-0.5 min-w-0">
                     <button
                       type="button"
@@ -246,23 +246,16 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
                     >
                       {d.getDate() === 1 && !isToday ? <span className="text-[10px] font-semibold">{d.getMonth() + 1}/1</span> : d.getDate()}
                     </button>
-                    {shown[0] && (
-                      <div className="flex-1 min-w-0 pt-[2px]">
-                        <Chip e={shown[0]} />
-                      </div>
-                    )}
-                    {lastIdx === 0 && plus}
-                  </div>
-                  {/* 2行目以降: 予定を縦に並べる。最後の行の右に +N */}
-                  <div className="space-y-px mt-px">
-                    {shown.slice(1).map((e, idx) => (
-                      <div key={e.id} className="flex items-start gap-0.5 min-w-0">
-                        <div className="flex-1 min-w-0">
-                          <Chip e={e} />
+                    <div className="flex-1 min-w-0 space-y-px pt-[2px]">
+                      {shown.map((e, idx) => (
+                        <div key={e.id} className="flex items-start gap-0.5 min-w-0">
+                          <div className="flex-1 min-w-0">
+                            <Chip e={e} />
+                          </div>
+                          {idx === lastIdx && plus}
                         </div>
-                        {idx + 1 === lastIdx && plus}
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 </div>
               );
