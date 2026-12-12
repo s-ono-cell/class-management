@@ -186,7 +186,7 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
             {loading ? '接続中…' : 'Googleカレンダーを読み込む'}
           </button>
           <p className="text-[11px] text-slate-400 max-w-md">
-            予定はこの画面を開いている間だけメモリに保持し、保存しません。許可の確認は、再読み込みのたびに必要です。
+            予定は、この画面を開いている間だけメモリに保持し、保存しません。接続は自動で更新されます。切れたときだけ、もう一度ボタンを押してください。
           </p>
         </div>
       ) : view === 'month' ? (
