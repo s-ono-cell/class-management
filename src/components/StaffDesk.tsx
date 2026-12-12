@@ -165,7 +165,7 @@ export const StaffDesk = React.memo(function StaffDesk({
     'px-2 py-1 text-xs rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100';
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:h-60 shrink-0">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 lg:h-60 shrink-0">
       <section className={panel}>
         <div className={head}>
           <h2 className="text-sm font-bold text-[#EA4335]">やることリスト（校務）</h2>
