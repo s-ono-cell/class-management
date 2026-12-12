@@ -1,4 +1,5 @@
 import { GoogleAuthProvider, reauthenticateWithPopup } from 'firebase/auth';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { ALLOWED_EMAIL_DOMAIN, auth } from './firebase';
 
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
@@ -25,8 +26,63 @@ export interface CalendarEvent {
 
 export class CalendarAuthError extends Error {}
 
-/** 読み取り専用スコープの許可を求め、アクセストークン（約1時間有効）を得る。保存はしない */
-export async function requestCalendarToken(): Promise<{ token: string; expiresAt: number }> {
+interface Token {
+  token: string;
+  expiresAt: number;
+}
+
+/** 画面を離れても保持するための、メモリ上のトークン（保存はしない） */
+let cached: Token | null = null;
+export const peekToken = (): Token | null => (cached && cached.expiresAt > Date.now() ? cached : null);
+export const clearToken = () => {
+  cached = null;
+};
+
+// ---- Google Identity Services（トークン更新を静かに行える） ----
+/* eslint-disable @typescript-eslint/no-explicit-any */
+let gisLoading: Promise<void> | null = null;
+function loadGis(): Promise<void> {
+  if ((window as any).google?.accounts?.oauth2) return Promise.resolve();
+  if (gisLoading) return gisLoading;
+  gisLoading = new Promise<void>((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = 'https://accounts.google.com/gsi/client';
+    el.async = true;
+    el.onload = () => resolve();
+    el.onerror = () => {
+      gisLoading = null;
+      reject(new Error('Google の認証ライブラリを読み込めませんでした'));
+    };
+    document.head.appendChild(el);
+  });
+  return gisLoading;
+}
+
+async function gisToken(prompt: '' | 'none'): Promise<Token> {
+  await loadGis();
+  const user = auth.currentUser;
+  return new Promise<Token>((resolve, reject) => {
+    const client = (window as any).google.accounts.oauth2.initTokenClient({
+      client_id: firebaseConfig.oAuthClientId,
+      scope: CALENDAR_SCOPE,
+      hint: user?.email ?? undefined,
+      hd: ALLOWED_EMAIL_DOMAIN,
+      prompt,
+      callback: (resp: any) => {
+        if (resp?.access_token) {
+          resolve({ token: resp.access_token, expiresAt: Date.now() + (Number(resp.expires_in) || 3600) * 1000 - 60_000 });
+        } else {
+          reject(new CalendarAuthError(resp?.error || 'no_token'));
+        }
+      },
+      error_callback: (err: any) => reject(new CalendarAuthError(err?.type || 'gis_error')),
+    });
+    client.requestAccessToken();
+  });
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+async function firebasePopupToken(): Promise<Token> {
   const user = auth.currentUser;
   if (!user) throw new CalendarAuthError('ログインしていません');
   const provider = new GoogleAuthProvider();
@@ -36,6 +92,27 @@ export async function requestCalendarToken(): Promise<{ token: string; expiresAt
   const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken;
   if (!token) throw new CalendarAuthError('アクセストークンを取得できませんでした');
   return { token, expiresAt: Date.now() + 55 * 60 * 1000 };
+}
+
+/**
+ * アクセストークンを得る。
+ * - 有効なものがあれば再利用
+ * - なければ Google Identity Services で取得（interactive=false なら画面を出さず静かに更新。できなければ例外）
+ * - interactive=true で GIS が使えない場合は、Firebase のポップアップにフォールバック
+ */
+export async function getCalendarToken(interactive: boolean, force = false): Promise<Token> {
+  if (!force) {
+    const t = peekToken();
+    if (t && t.expiresAt - Date.now() > 120_000) return t;
+  }
+  try {
+    cached = await gisToken(interactive ? '' : 'none');
+    return cached;
+  } catch (err) {
+    if (!interactive) throw err;
+  }
+  cached = await firebasePopupToken();
+  return cached;
 }
 
 async function api<T>(token: string, path: string): Promise<T> {

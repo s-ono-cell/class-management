@@ -3,12 +3,15 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   CalendarAuthError,
   fetchCalendarList,
+  clearToken,
   fetchEvents,
-  requestCalendarToken,
+  getCalendarToken,
+  peekToken,
   type CalendarEvent,
   type CalendarInfo,
 } from '../lib/googleCalendar';
 
+const LINKED_KEY = 'infodesk_cal_linked';
 const SELECTED_KEY = 'infodesk_cal_selected';
 const loadSaved = (): string[] | null => {
   try {
@@ -70,12 +73,13 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
   const [calendars, setCalendars] = useState<CalendarInfo[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(false);
+  const [tokenVersion, setTokenVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const fromKey = rangeStart.getTime();
   const toKey = rangeEnd.getTime();
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (interactive = true) => {
     setError(null);
     setLoading(true);
     try {
@@ -85,11 +89,17 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
         setConnected(true);
         return;
       }
-      const t = await requestCalendarToken();
+      const t = await getCalendarToken(interactive);
       tokenRef.current = t;
       setCalendars(applySaved(await fetchCalendarList(t.token)));
       setConnected(true);
+      try {
+        localStorage.setItem(LINKED_KEY, '1');
+      } catch {
+        /* ignore */
+      }
     } catch (err) {
+      if (!interactive) return; // 自動接続の失敗は静かに無視（ボタンで接続できる）
       const code = (err as { code?: string })?.code ?? '';
       setError(
         code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
@@ -102,6 +112,36 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
       setLoading(false);
     }
   }, [isDemo]);
+
+  // 画面を開いたとき: 有効なトークンがあれば即接続。前回接続済みなら静かに更新を試みる
+  useEffect(() => {
+    if (isDemo) return;
+    let linked = false;
+    try {
+      linked = localStorage.getItem(LINKED_KEY) === '1';
+    } catch {
+      /* ignore */
+    }
+    if (peekToken() || linked) void connect(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemo]);
+
+  // 期限の5分前に、静かにトークンを更新（画面を開いている間つながり続ける）
+  useEffect(() => {
+    if (!connected || isDemo) return;
+    const t = peekToken();
+    if (!t) return;
+    const ms = Math.max(30_000, t.expiresAt - Date.now() - 5 * 60_000);
+    const id = window.setTimeout(() => {
+      getCalendarToken(false, true)
+        .then((nt) => {
+          tokenRef.current = nt;
+          setTokenVersion((v) => v + 1);
+        })
+        .catch(() => undefined);
+    }, ms);
+    return () => window.clearTimeout(id);
+  }, [connected, isDemo, tokenVersion]);
 
   const toggleCalendar = useCallback((id: string) => {
     setCalendars((prev) => {
@@ -132,17 +172,18 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
       setEvents(all.filter((e) => ids.has(e.calendarId) && e.start < to && e.end > from));
       return;
     }
-    const t = tokenRef.current;
-    if (!t || t.expiresAt < Date.now()) {
-      tokenRef.current = null;
-      setConnected(false);
-      setEvents([]);
-      setError('接続の有効期限が切れました。もう一度「読み込む」を押してください。');
-      return;
-    }
     let cancelled = false;
     setLoading(true);
-    fetchEvents(t.token, selected, from, to)
+    const ensure = async () => {
+      const cur = peekToken();
+      if (cur && cur.expiresAt - Date.now() > 30_000) return cur;
+      return getCalendarToken(false); // 期限切れなら静かに更新
+    };
+    ensure()
+      .then((t) => {
+        tokenRef.current = t;
+        return fetchEvents(t.token, selected, from, to);
+      })
       .then((ev) => {
         if (!cancelled) {
           setEvents(ev);
@@ -153,8 +194,11 @@ export function useGoogleCalendar(rangeStart: Date, rangeEnd: Date) {
         if (cancelled) return;
         if (err instanceof CalendarAuthError) {
           tokenRef.current = null;
+          clearToken();
           setConnected(false);
           setEvents([]);
+          setError('接続の有効期限が切れました。もう一度「読み込む」を押してください。');
+          return;
         }
         setError(err instanceof Error ? err.message : '取得に失敗しました。');
       })
