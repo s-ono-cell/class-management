@@ -307,7 +307,7 @@ export const StaffDesk = React.memo(function StaffDesk({
             </div>
           </form>
         )}
-        <div className="flex-1 min-h-0 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 content-start">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-3 content-start">
           {groups.map((g) => {
             const items = links.filter((l) => l.group === g);
             return (
