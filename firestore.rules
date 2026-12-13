@@ -60,7 +60,7 @@ service cloud.firestore {
         && periods[0].keys().hasAll(['period', 'start', 'end'])
         && periods[0].keys().hasOnly(['period', 'start', 'end'])
         && periods[0].period is int
-        && periods[0].period >= 1
+        && periods[0].period >= 0
         && periods[0].period <= 12
         && periods[0].start is string && periods[0].start.size() == 5 && periods[0].start.matches('^[0-2][0-9]:[0-5][0-9]$')
         && periods[0].end is string && periods[0].end.size() == 5 && periods[0].end.matches('^[0-2][0-9]:[0-5][0-9]$');
@@ -117,7 +117,7 @@ service cloud.firestore {
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && data.day is string && data.day.size() == 1 && data.day in ['月', '火', '水', '木', '金']
-        && data.period is int && data.period >= 1 && data.period <= 8
+        && data.period is int && data.period >= 0 && data.period <= 8
         && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100
         && isValidLinksList(data.links)
         && data.createdAt is timestamp

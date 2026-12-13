@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { BellSchedule } from '../types/workspace';
+import { periodLabel, type BellSchedule } from '../types/workspace';
 
 interface PeriodCountdownProps {
   bellSchedules: BellSchedule[];
@@ -75,12 +75,12 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
         <div
           className="flex items-center gap-3 min-w-0"
           role="timer"
-          aria-label={`${p.period}限 残り ${fmt(remaining)}`}
+          aria-label={`${periodLabel(p.period)} 残り ${fmt(remaining)}`}
         >
           {/* 文字の下端（ベースライン）をそろえて表示 */}
           <div className="flex items-baseline gap-3">
           <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-            {p.period}限
+            {periodLabel(p.period)}
             <span className="ml-1 font-normal text-slate-400">〜{p.end}</span>
           </div>
           <div className="flex items-baseline gap-1 whitespace-nowrap">
@@ -135,7 +135,7 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
   if (next) {
     return (
       <div className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
-        次: {next.period}限 {next.start}〜（あと{' '}
+        次: {periodLabel(next.period)} {next.start}〜（あと{' '}
         <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
           {fmtLong(next.startSec - nowSec)}
         </span>
