@@ -81,17 +81,29 @@ function loadGoals(day: string): Goal[] {
   return emptyGoals();
 }
 
-function Card({ icon, title, children, accent }: { icon: React.ReactNode; title: string; children: React.ReactNode; accent: string }) {
+/** 見出し（小さく、色つきアイコン付き） */
+function Label({ icon, children, right }: { icon: React.ReactNode; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <section className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden border-t-2 ${accent}`}>
-      <h3 className="flex items-center gap-1.5 px-3.5 pt-2.5 pb-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-        {icon}
-        {title}
-      </h3>
-      <div className="px-3.5 pb-3">{children}</div>
-    </section>
+    <h3 className="flex items-center gap-1.5 mb-2 text-xs font-bold tracking-wide text-slate-500 dark:text-slate-400">
+      {icon}
+      {children}
+      <span className="flex-1" />
+      {right}
+    </h3>
   );
 }
+
+/** 何もないときは、箱にせず1行の薄い表示にする */
+function Quiet({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <p className="flex items-center gap-1.5 text-sm text-slate-400 dark:text-slate-500">
+      {icon}
+      {children}
+    </p>
+  );
+}
+
+const LEFT_BLOCKS: BlockId[] = ['secretary', 'goals', 'cards'];
 
 interface Props {
   isSettingsMode: boolean;
@@ -204,48 +216,50 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         return <SecretaryCard key={id} input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />;
       case 'goals':
         return (
-          <Card key={id} icon={<Target className="w-3.5 h-3.5 text-rose-500" />} title="今日のゴール（最大3つ）" accent="border-t-rose-400">
-            <ul className="space-y-1.5">
+          <section key={id} className="rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 p-5">
+            <Label icon={<Target className="w-4 h-4 text-rose-500" />}>今日のゴール</Label>
+            <ul className="space-y-3">
               {goals.map((g, i) => (
-                <li key={i} className="flex items-center gap-2">
+                <li key={i} className="flex items-center gap-3">
                   <button
                     type="button"
                     aria-label={g.done ? '未完了に戻す' : '完了にする'}
                     disabled={!g.text.trim()}
                     onClick={() => setGoals((p) => p.map((x, j) => (j === i ? { ...x, done: !x.done } : x)))}
-                    className={`w-5 h-5 shrink-0 rounded-full border flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default ${
+                    className={`w-7 h-7 shrink-0 rounded-full border-2 flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default ${
                       g.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 text-transparent hover:border-emerald-400'
                     }`}
                   >
-                    <Check className="w-3 h-3" />
+                    <Check className="w-4 h-4" />
                   </button>
                   <input
                     value={g.text}
                     maxLength={120}
                     placeholder={i === 0 ? '最優先の1つ' : i === 1 ? '2つ目（任意）' : '3つ目（任意）'}
                     onChange={(e) => setGoals((p) => p.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
-                    className={`flex-1 min-w-0 bg-transparent text-sm outline-none border-b border-transparent focus:border-slate-300 dark:focus:border-slate-600 py-0.5 ${
-                      g.done ? 'line-through text-slate-400' : 'text-slate-800 dark:text-slate-100'
-                    }`}
+                    className={`flex-1 min-w-0 bg-transparent outline-none border-b border-slate-200 dark:border-slate-700 focus:border-rose-400 py-1 ${
+                      i === 0 ? 'text-2xl font-bold' : 'text-lg font-medium'
+                    } ${g.done ? 'line-through text-slate-400' : 'text-slate-900 dark:text-slate-50'}`}
                   />
                 </li>
               ))}
             </ul>
-          </Card>
+          </section>
         );
       case 'cards':
         return (
-          <Card key={id} icon={<ListChecks className="w-3.5 h-3.5 text-emerald-600" />} title={`今日の定型作業（${visibleCards.length}件）`} accent="border-t-emerald-400">
+          <section key={id}>
+            <Label icon={<ListChecks className="w-4 h-4 text-emerald-600" />}>今日の定型作業</Label>
             {visibleCards.length === 0 ? (
-              <p className="text-xs text-slate-500">今日の定型作業はありません（または、すべて完了しました）。</p>
+              <Quiet icon={<Check className="w-4 h-4" />}>今日の定型作業は、ありません（すべて完了）</Quiet>
             ) : (
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {visibleCards.map((c) => (
-                  <li key={c.id} className="flex items-start gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-2">
+                  <li key={c.id} className="flex items-center gap-4 rounded-2xl bg-white dark:bg-slate-900 shadow-md ring-1 ring-emerald-200 dark:ring-emerald-900/60 border-l-4 border-emerald-500 px-5 py-4">
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{c.title}</div>
+                      <div className="text-lg font-bold text-slate-900 dark:text-slate-50">{c.title}</div>
                       {c.links.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <div className="mt-2.5 flex flex-wrap gap-2">
                           {c.links.map((l, i) => {
                             const href = fillDate(l.url, now);
                             return (
@@ -254,11 +268,11 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                                 href={href}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 px-3 py-1.5 text-sm font-medium text-slate-800 dark:text-slate-100"
                               >
-                                <FaviconImg url={href} className="w-3.5 h-3.5" />
+                                <FaviconImg url={href} className="w-4 h-4" />
                                 {l.label}
-                                <ExternalLink className="w-3 h-3 opacity-50" />
+                                <ExternalLink className="w-3.5 h-3.5 opacity-50" />
                               </a>
                             );
                           })}
@@ -268,73 +282,82 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                     <button
                       type="button"
                       onClick={() => onSetCardDone(c.id, true)}
-                      className="shrink-0 inline-flex items-center gap-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-2.5 py-1 cursor-pointer"
+                      className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-5 py-3 cursor-pointer shadow-sm"
                     >
-                      <Check className="w-3.5 h-3.5" />
+                      <Check className="w-4 h-4" />
                       完了
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-          </Card>
+          </section>
         );
       case 'schedule':
         return (
-          <Card key={id} icon={<CalendarDays className="w-3.5 h-3.5 text-blue-500" />} title="一日の予定" accent="border-t-blue-400">
+          <section key={id} className="py-4 first:pt-0">
+            <Label icon={<CalendarDays className="w-4 h-4 text-blue-500" />}>一日の予定</Label>
             {!cal.connected ? (
-              <button type="button" onClick={onOpenCalendar} className="text-xs text-[#1967D2] dark:text-blue-300 hover:underline cursor-pointer">
+              <button type="button" onClick={onOpenCalendar} className="text-sm text-[#1967D2] dark:text-blue-300 hover:underline cursor-pointer">
                 カレンダーを開いてGoogleカレンダーに接続する
               </button>
             ) : todaysEvents.length === 0 ? (
-              <p className="text-xs text-slate-500">今日の予定はありません。</p>
+              <Quiet icon={<CalendarDays className="w-4 h-4" />}>予定: なし</Quiet>
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-1.5">
                 {todaysEvents.map((e) => (
-                  <li key={e.id} className={`flex items-baseline gap-2 text-sm rounded px-1.5 py-0.5 ${e.id === nextEventId ? 'bg-blue-50 dark:bg-blue-950/40 font-semibold' : ''}`}>
-                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: e.color }} />
-                    <span className="w-24 shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  <li
+                    key={e.id}
+                    className={`flex items-center gap-3 rounded-lg pl-3 pr-2 py-1.5 border-l-4 ${
+                      e.id === nextEventId ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500' : 'border-transparent'
+                    }`}
+                    style={e.id === nextEventId ? undefined : { borderLeftColor: e.color }}
+                  >
+                    <span className="w-28 shrink-0 text-base font-bold tabular-nums text-slate-700 dark:text-slate-200">
                       {e.allDay ? '終日' : `${hhmm(e.start)}–${hhmm(e.end)}`}
                     </span>
-                    <span className="min-w-0 truncate text-slate-800 dark:text-slate-100">{e.title}</span>
-                    {e.id === nextEventId && <span className="text-[10px] text-blue-600 dark:text-blue-300 shrink-0">次</span>}
+                    <span className={`min-w-0 truncate text-base ${e.id === nextEventId ? 'font-bold' : ''} text-slate-900 dark:text-slate-100`}>{e.title}</span>
+                    {e.id === nextEventId && <span className="shrink-0 rounded bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5">次</span>}
                   </li>
                 ))}
               </ul>
             )}
-          </Card>
+          </section>
         );
       case 'lessons':
         return (
-          <Card key={id} icon={<Sun className="w-3.5 h-3.5 text-amber-500" />} title="今日の授業" accent="border-t-amber-400">
+          <section key={id} className="py-4">
+            <Label icon={<Sun className="w-4 h-4 text-amber-500" />}>今日の授業</Label>
             {lessons.length === 0 ? (
-              <p className="text-xs text-slate-500">今日の時間割はありません。</p>
+              <Quiet icon={<Sun className="w-4 h-4" />}>授業: なし</Quiet>
             ) : (
-              <ul className="space-y-1.5">
+              <ul className="space-y-2.5">
                 {lessons.map((s) => {
                   const t = bell?.periods.find((p) => p.period === s.period);
                   return (
-                    <li key={s.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                      <span className="w-10 shrink-0 text-xs font-bold text-slate-500">{periodLabel(s.period)}</span>
-                      <span className="w-24 shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{t ? `${t.start}–${t.end}` : ''}</span>
+                    <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <span className="w-14 shrink-0 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-center text-sm font-bold py-1">
+                        {periodLabel(s.period)}
+                      </span>
                       <button
                         type="button"
                         onClick={() => onOpenSubjectByName(s.subject)}
-                        className="font-medium text-slate-800 dark:text-slate-100 hover:underline cursor-pointer"
+                        className="text-lg font-bold text-slate-900 dark:text-slate-50 hover:underline cursor-pointer"
                       >
                         {s.subject}
                       </button>
+                      <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">{t ? `${t.start}–${t.end}` : ''}</span>
                       {s.links.map((l) => (
                         <a
                           key={l.id}
                           href={l.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[11px] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 px-2.5 py-1 text-sm text-slate-800 dark:text-slate-100"
                         >
-                          <FaviconImg url={l.url} className="w-3 h-3" />
+                          <FaviconImg url={l.url} className="w-3.5 h-3.5" />
                           {l.label}
-                          <ExternalLink className="w-2.5 h-2.5 opacity-50" />
+                          <ExternalLink className="w-3 h-3 opacity-50" />
                         </a>
                       ))}
                     </li>
@@ -342,61 +365,76 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                 })}
               </ul>
             )}
-          </Card>
+          </section>
         );
       case 'tasks':
         return (
-          <Card key={id} icon={<ListChecks className="w-3.5 h-3.5 text-red-500" />} title="校務（期限が近いもの）" accent="border-t-red-400">
+          <section key={id} className="py-4">
+            <Label icon={<ListChecks className="w-4 h-4 text-red-500" />}>校務（期限が近いもの）</Label>
             {dueTasks.length === 0 ? (
-              <p className="text-xs text-slate-500">3日以内に期限のタスクはありません。</p>
+              <Quiet icon={<ListChecks className="w-4 h-4" />}>3日以内の期限: なし</Quiet>
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-2">
                 {dueTasks.map((t) => {
                   const over = t.dueDate < todayKey;
+                  const today = t.dueDate === todayKey;
                   return (
-                    <li key={t.id} className="flex items-baseline gap-2 text-sm">
-                      <span className={`shrink-0 text-xs tabular-nums ${over ? 'text-red-600 font-bold' : t.dueDate === todayKey ? 'text-amber-600 font-bold' : 'text-slate-500'}`}>
-                        {over ? '期限切れ' : t.dueDate === todayKey ? '今日' : t.dueDate.slice(5).replace('-', '/')}
+                    <li key={t.id} className="flex items-center gap-3">
+                      <span
+                        className={`w-20 shrink-0 text-center rounded-md px-2 py-1 text-xs font-bold tabular-nums ${
+                          over
+                            ? 'bg-red-600 text-white'
+                            : today
+                              ? 'bg-amber-500 text-white'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {over ? '期限切れ' : today ? '今日' : t.dueDate.slice(5).replace('-', '/')}
                       </span>
-                      <span className="min-w-0 truncate text-slate-800 dark:text-slate-100">{t.title}</span>
+                      <span className="min-w-0 truncate text-base font-medium text-slate-900 dark:text-slate-100">{t.title}</span>
                     </li>
                   );
                 })}
               </ul>
             )}
-          </Card>
+          </section>
         );
       case 'inbox':
         return (
-          <Card key={id} icon={<Inbox className="w-3.5 h-3.5 text-amber-600" />} title={`あとで受信箱（${inboxItems.length}件）`} accent="border-t-amber-300">
+          <section key={id} className="py-4 last:pb-0">
+            <Label icon={<Inbox className="w-4 h-4 text-amber-600" />}>あとで受信箱{inboxItems.length > 0 ? `（${inboxItems.length}）` : ''}</Label>
             {inboxItems.length === 0 ? (
-              <p className="text-xs text-slate-500">空です。</p>
+              <Quiet icon={<Inbox className="w-4 h-4" />}>受信箱: 空</Quiet>
             ) : (
               <ul className="space-y-1">
                 {inboxItems.slice(0, 5).map((i) => (
-                  <li key={i.id} className="text-sm truncate text-slate-800 dark:text-slate-100">
-                    {i.from && <span className="text-xs text-slate-500 mr-1.5">{i.from}</span>}
+                  <li key={i.id} className="text-base truncate text-slate-900 dark:text-slate-100">
+                    {i.from && <span className="text-xs text-slate-500 mr-2">{i.from}</span>}
                     {i.text}
                   </li>
                 ))}
                 {inboxItems.length > 5 && <li className="text-xs text-slate-500">ほか{inboxItems.length - 5}件（画面上部の受信箱で確認）</li>}
               </ul>
             )}
-          </Card>
+          </section>
         );
     }
   };
 
+  const visibleBlocks = blocks.filter((b) => !b.hidden);
+  const leftBlocks = visibleBlocks.filter((b) => LEFT_BLOCKS.includes(b.id));
+  const rightBlocks = visibleBlocks.filter((b) => !LEFT_BLOCKS.includes(b.id));
+
   return (
-    <div className="space-y-3 max-w-3xl">
-      <div className="flex items-baseline gap-3">
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">今日</h2>
-        <span className="text-sm text-slate-500 dark:text-slate-400">{dateLabel}</span>
+    <div className="space-y-5 max-w-6xl">
+      <div className="flex items-baseline gap-4">
+        <h2 className="text-3xl font-extrabold text-slate-900 dark:text-slate-50">今日</h2>
+        <span className="text-xl font-medium text-slate-600 dark:text-slate-300">{dateLabel}</span>
       </div>
 
       {isSettingsMode && (
         <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-2.5 text-xs">
-          <p className="mb-1.5 font-medium text-slate-600 dark:text-slate-300">表示する項目と順番（この端末に保存）</p>
+          <p className="mb-1.5 font-medium text-slate-600 dark:text-slate-300">表示する項目と順番（この端末に保存。左の列: 秘書・ゴール・定型作業 / 右の列: それ以外）</p>
           <ul className="space-y-1">
             {blocks.map((b, i) => (
               <li key={b.id} className="flex items-center gap-1.5">
@@ -418,7 +456,12 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
       {isSettingsMode && <TodayCardsManager cards={cards} onSave={onSaveCard} onRemove={onRemoveCard} onMove={onMoveCard} onReopen={(id) => onSetCardDone(id, false)} />}
 
-      {blocks.filter((b) => !b.hidden).map((b) => render(b.id))}
+      <div className="grid gap-6 lg:grid-cols-5 items-start">
+        <div className="lg:col-span-3 space-y-5">{leftBlocks.map((b) => render(b.id))}</div>
+        <div className="lg:col-span-2 rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 p-5 divide-y divide-slate-100 dark:divide-slate-800">
+          {rightBlocks.map((b) => render(b.id))}
+        </div>
+      </div>
     </div>
   );
 }
