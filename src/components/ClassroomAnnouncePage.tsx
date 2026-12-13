@@ -82,17 +82,41 @@ const inputCls =
 const btn =
   'inline-flex items-center gap-1 rounded border border-slate-300 dark:border-slate-600 px-2.5 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50';
 
+/** 他の画面へ移って戻っても、接続状態・クラス一覧・入力途中の内容を保つ（メモリのみ。再読み込みで消える） */
+const keep: {
+  courses: CourseInfo[] | null;
+  scheduled: ScheduledAnnouncement[];
+  picked: string[];
+  text: string;
+  when: string;
+  now: boolean;
+  uid: string;
+} = { courses: null, scheduled: [], picked: [], text: '', when: '', now: false, uid: '' };
+
 export function ClassroomAnnouncePage() {
-  const { isDemo } = useAuth();
-  const [courses, setCourses] = useState<CourseInfo[] | null>(null);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [text, setText] = useState('');
-  const [when, setWhen] = useState(defaultWhen);
-  const [now, setNow] = useState(false);
+  const { isDemo, user } = useAuth();
+  // 別のアカウントでログインし直したときは、前の人の一覧・本文を引き継がない
+  if (keep.uid !== (user?.uid ?? '')) {
+    Object.assign(keep, { courses: null, scheduled: [], picked: [], text: '', when: '', now: false, uid: user?.uid ?? '' });
+  }
+  const [courses, setCourses] = useState<CourseInfo[] | null>(keep.courses);
+  const [picked, setPicked] = useState<string[]>(keep.picked);
+  const [text, setText] = useState(keep.text);
+  const [when, setWhen] = useState(keep.when || defaultWhen());
+  const [now, setNow] = useState(keep.now);
   const [templates, setTemplates] = useState<Template[]>(loadTemplates);
-  const [scheduled, setScheduled] = useState<ScheduledAnnouncement[]>([]);
+  const [scheduled, setScheduled] = useState<ScheduledAnnouncement[]>(keep.scheduled);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    keep.courses = courses;
+    keep.scheduled = scheduled;
+    keep.picked = picked;
+    keep.text = text;
+    keep.when = when;
+    keep.now = now;
+  }, [courses, scheduled, picked, text, when, now]);
 
   useEffect(() => {
     try {
