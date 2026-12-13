@@ -106,7 +106,7 @@ export function SecretaryCard({ input, ready, isSettingsMode }: Props) {
       </div>
       <div className="space-y-2">
         {cfg.enabled && (
-          <p className="whitespace-pre-wrap text-2xl font-semibold leading-snug text-slate-900 dark:text-slate-50">
+          <p className="whitespace-pre-wrap text-base font-medium leading-relaxed text-slate-900 dark:text-slate-50">
             {loading && !brief ? '作成中…' : text}
           </p>
         )}
