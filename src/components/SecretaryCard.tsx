@@ -77,10 +77,10 @@ export function SecretaryCard({ input, ready, isSettingsMode }: Props) {
   if (!cfg.enabled && !isSettingsMode) return null;
 
   return (
-    <section className="rounded-xl border border-violet-200 dark:border-violet-900/60 bg-violet-50/60 dark:bg-violet-950/20 shadow-sm border-t-2 border-t-violet-400 overflow-hidden">
-      <div className="flex items-center gap-1.5 px-3.5 pt-2.5 pb-1">
-        <UserRound className="w-3.5 h-3.5 text-violet-500" />
-        <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200">秘書</h3>
+    <section className="rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 dark:from-violet-950/40 dark:to-indigo-950/30 ring-1 ring-violet-200 dark:ring-violet-900/60 shadow-md overflow-hidden">
+      <div className="flex items-center gap-1.5 px-5 pt-4 pb-1">
+        <UserRound className="w-4 h-4 text-violet-500" />
+        <h3 className="text-xs font-bold tracking-wide text-violet-700 dark:text-violet-300">秘書</h3>
         <span className="flex-1" />
         {when && !loading && (
           <span className="text-[10px] text-slate-400 tabular-nums">
@@ -104,9 +104,9 @@ export function SecretaryCard({ input, ready, isSettingsMode }: Props) {
           </button>
         )}
       </div>
-      <div className="px-3.5 pb-3 space-y-1.5">
+      <div className="px-5 pb-5 pt-1 space-y-2">
         {cfg.enabled && (
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-100">
+          <p className="whitespace-pre-wrap text-xl font-medium leading-relaxed text-slate-900 dark:text-slate-50">
             {loading && !brief ? '作成中…' : text}
           </p>
         )}
