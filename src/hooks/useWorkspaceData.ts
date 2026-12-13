@@ -340,6 +340,7 @@ export function useWorkspaceData() {
                 unit: typeof data.unit === 'string' ? data.unit : '',
                 status: sanitizeProgressStatus(String(data.status ?? '')),
                 note: typeof data.note === 'string' ? data.note : '',
+                nextAim: typeof data.nextAim === 'string' ? data.nextAim : '',
                 createdAt: toMillis(data.createdAt),
               };
             })
@@ -1242,9 +1243,11 @@ export function useWorkspaceData() {
       lessonNo: string,
       unit: string,
       status: ProgressStatus,
-      note: string
+      note: string,
+      nextAim = ''
     ) => {
       if (!uid) return;
+      const cleanAim = nextAim.trim().slice(0, 500);
       const cleanClass = sanitizeBoundedString(className, LIMITS.CLASS_NAME_MAX);
       const cleanUnit = sanitizeBoundedString(unit, LIMITS.UNIT_MAX);
       const cleanNo = sanitizeBoundedString(lessonNo, LIMITS.LESSON_NO_MAX);
@@ -1262,9 +1265,25 @@ export function useWorkspaceData() {
         unit: cleanUnit || '授業記録',
         status: sanitizeProgressStatus(status),
         note: cleanNote,
+        ...(cleanAim ? { nextAim: cleanAim } : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
+    },
+    [uid]
+  );
+
+  /** 既存の記録の日付・進捗（note）・次回へ（nextAim）を編集する */
+  const updateProgressRecord = useCallback(
+    (recordId: string, patch: { date: string; note: string; nextAim: string }) => {
+      if (!uid) return;
+      const path = `users/${uid}/progressRecords/${recordId}`;
+      void updateDoc(doc(db, 'users', uid, 'progressRecords', recordId), {
+        date: sanitizeIsoDate(patch.date),
+        note: patch.note.trim().slice(0, LIMITS.NOTE_MAX),
+        nextAim: patch.nextAim.trim().slice(0, 500),
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
     },
     [uid]
   );
@@ -1424,6 +1443,7 @@ export function useWorkspaceData() {
     removeSubject,
     addProgressRecord,
     updateProgressStatus,
+    updateProgressRecord,
     removeProgressRecord,
     addUnitPlanItem,
     updateUnitPlanItem,

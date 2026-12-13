@@ -261,7 +261,8 @@ service cloud.firestore {
 
     function isValidProgressRecord(data, userId) {
       return data.keys().hasAll(['ownerId', 'subjectId', 'date', 'className', 'lessonNo', 'unit', 'status', 'note', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'subjectId', 'date', 'className', 'lessonNo', 'unit', 'status', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'subjectId', 'date', 'className', 'lessonNo', 'unit', 'status', 'note', 'nextAim', 'createdAt', 'updatedAt'])
+        && (!('nextAim' in data) || (data.nextAim is string && data.nextAim.size() <= 500))
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && isValidId(data.subjectId)
@@ -722,7 +723,8 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['date', 'note', 'nextAim', 'updatedAt'])
           );
         allow delete: if isVerifiedOwner(userId) && isValidId(recordId);
       }
