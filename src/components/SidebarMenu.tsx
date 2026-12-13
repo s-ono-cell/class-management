@@ -102,6 +102,25 @@ function faviconSources(url: string): string[] {
   }
 }
 
+/** Google Classroom はファビコンが共通の「G」になるため、専用の簡易アイコンを描く */
+const isClassroomUrl = (url: string) => {
+  try {
+    return new URL(url).hostname === 'classroom.google.com';
+  } catch {
+    return false;
+  }
+};
+function ClassroomIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <rect x="1.5" y="3" width="21" height="18" rx="2.5" fill="#0F9D58" />
+      <rect x="1.5" y="17.5" width="21" height="3.5" rx="1.5" fill="#F4B400" />
+      <circle cx="12" cy="9.5" r="2.6" fill="#fff" />
+      <path d="M6.8 16.2c.6-2.4 2.6-3.6 5.2-3.6s4.6 1.2 5.2 3.6z" fill="#fff" />
+    </svg>
+  );
+}
+
 export function FaviconImg({ url, className }: { url: string; className?: string }) {
   const [idx, setIdx] = useState(0);
   const [prevUrl, setPrevUrl] = useState(url);
@@ -109,6 +128,7 @@ export function FaviconImg({ url, className }: { url: string; className?: string
     setPrevUrl(url);
     setIdx(0);
   }
+  if (isClassroomUrl(url)) return <ClassroomIcon className={className} />;
   const sources = faviconSources(url);
   const src = sources[idx];
   if (!src) return <Globe className={className} />;
