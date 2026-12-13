@@ -104,6 +104,55 @@ function Quiet({ icon, children }: { icon: React.ReactNode; children: React.Reac
   );
 }
 
+/** 右パネル共通の行: 左=見出し列(固定幅) / 右=内容列。内容の開始位置は全ブロックで同じ */
+function Row({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 py-2.5 first:pt-0 last:pb-0">
+      <h3 className="flex h-9 items-center gap-1.5 whitespace-nowrap text-sm font-bold text-slate-500 dark:text-slate-400">
+        {icon}
+        {title}
+      </h3>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+/** 内容が空のとき（行の高さ・文字サイズは通常行と同じ） */
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="flex h-9 items-center pl-[6.5rem] text-base text-slate-400 dark:text-slate-500">{children}</p>;
+}
+
+/** 左タグ(固定幅) + 1行タイトル(はみ出しは…) + 右側の付属 */
+function Item({
+  tag,
+  after,
+  highlight,
+  children,
+}: {
+  tag?: React.ReactNode;
+  after?: React.ReactNode;
+  highlight?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className={`flex min-h-9 items-center gap-3 rounded-lg px-2 -mx-2 text-base text-slate-900 dark:text-slate-100 ${highlight ? 'bg-blue-50 dark:bg-blue-950/40' : ''}`}>
+      <span className="flex w-[5.75rem] shrink-0 items-center">{tag}</span>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {after}
+    </li>
+  );
+}
+
+function Chip({ children, tone = 'slate' }: { children: React.ReactNode; tone?: 'slate' | 'amber' | 'red' | 'amber-solid' }) {
+  const cls = {
+    slate: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300',
+    amber: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200',
+    red: 'bg-red-600 text-white',
+    'amber-solid': 'bg-amber-500 text-white',
+  }[tone];
+  return <span className={`rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${cls}`}>{children}</span>;
+}
+
 const LEFT_BLOCKS: BlockId[] = ['secretary', 'goals', 'cards'];
 
 interface Props {
@@ -330,132 +379,120 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         );
       case 'schedule':
         return (
-          <section key={id} className="py-3 first:pt-0">
-            <Label icon={<CalendarDays className="w-4 h-4 text-blue-500" />} empty={cal.connected && todaysEvents.length === 0 ? 'なし' : undefined}>一日の予定</Label>
+          <Row key={id} icon={<CalendarDays className="w-4 h-4 text-blue-500" />} title="予定">
             {!cal.connected ? (
-              <button type="button" onClick={onOpenCalendar} className="text-sm text-[#1967D2] dark:text-blue-300 hover:underline cursor-pointer">
+              <button type="button" onClick={onOpenCalendar} className="pl-[6.5rem] text-left text-base text-[#1967D2] dark:text-blue-300 hover:underline cursor-pointer">
                 カレンダーを開いてGoogleカレンダーに接続する
               </button>
             ) : todaysEvents.length === 0 ? (
-              null
+              <Empty>なし</Empty>
             ) : (
-              <ul className="space-y-1.5">
+              <ul>
                 {todaysEvents.map((e) => (
-                  <li
+                  <Item
                     key={e.id}
-                    className={`flex items-center gap-3 rounded-lg pl-0 pr-2 py-1 border-l-4 ${
-                      e.id === nextEventId ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500' : 'border-transparent'
-                    }`}
-                    style={e.id === nextEventId ? undefined : { borderLeftColor: e.color }}
-                  >
-                    <span className="w-24 shrink-0 pl-2">
-                      {e.allDay ? (
-                        <span className="inline-block rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300">終日</span>
+                    highlight={e.id === nextEventId}
+                    tag={
+                      e.allDay ? (
+                        <Chip>終日</Chip>
                       ) : (
-                        <span className="text-base font-bold tabular-nums text-slate-700 dark:text-slate-200">{`${hhmm(e.start)}–${hhmm(e.end)}`}</span>
-                      )}
-                    </span>
-                    <span className={`min-w-0 truncate text-base ${e.id === nextEventId ? 'font-bold' : ''} text-slate-900 dark:text-slate-100`}>{e.title}</span>
-                    {e.id === nextEventId && <span className="shrink-0 rounded bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5">次</span>}
-                  </li>
+                        <span className="text-sm font-bold tabular-nums text-slate-700 dark:text-slate-200">{`${hhmm(e.start)}–${hhmm(e.end)}`}</span>
+                      )
+                    }
+                    after={e.id === nextEventId ? <span className="shrink-0 rounded bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5">次</span> : null}
+                  >
+                    <span className={e.id === nextEventId ? 'font-bold' : ''} title={e.title}>{e.title}</span>
+                  </Item>
                 ))}
               </ul>
             )}
-          </section>
+          </Row>
         );
       case 'lessons':
         return (
-          <section key={id} className="py-3">
-            <Label icon={<Sun className="w-4 h-4 text-amber-500" />} empty={lessons.length === 0 ? 'なし' : undefined}>今日の授業</Label>
+          <Row key={id} icon={<Sun className="w-4 h-4 text-amber-500" />} title="授業">
             {lessons.length === 0 ? (
-              null
+              <Empty>なし</Empty>
             ) : (
-              <ul className="space-y-2.5">
+              <ul>
                 {lessons.map((s) => {
                   const t = bell?.periods.find((p) => p.period === s.period);
                   return (
-                    <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <span className="w-14 shrink-0 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-center text-sm font-bold py-1">
-                        {periodLabel(s.period)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onOpenSubjectByName(s.subject)}
-                        className="text-lg font-bold text-slate-900 dark:text-slate-50 hover:underline cursor-pointer"
-                      >
+                    <Item
+                      key={s.id}
+                      tag={<Chip tone="amber">{periodLabel(s.period)}</Chip>}
+                      after={
+                        <>
+                          {t && <span className="shrink-0 text-sm tabular-nums text-slate-500 dark:text-slate-400">{`${t.start}–${t.end}`}</span>}
+                          {s.links.map((l) => (
+                            <a
+                              key={l.id}
+                              href={l.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="shrink-0 inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 px-2 py-0.5 text-sm text-slate-800 dark:text-slate-100"
+                            >
+                              <FaviconImg url={l.url} className="w-3.5 h-3.5" />
+                              {l.label}
+                              <ExternalLink className="w-3 h-3 opacity-50" />
+                            </a>
+                          ))}
+                        </>
+                      }
+                    >
+                      <button type="button" onClick={() => onOpenSubjectByName(s.subject)} className="font-bold hover:underline cursor-pointer text-left" title={s.subject}>
                         {s.subject}
                       </button>
-                      <span className="text-sm tabular-nums text-slate-500 dark:text-slate-400">{t ? `${t.start}–${t.end}` : ''}</span>
-                      {s.links.map((l) => (
-                        <a
-                          key={l.id}
-                          href={l.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 px-2.5 py-1 text-sm text-slate-800 dark:text-slate-100"
-                        >
-                          <FaviconImg url={l.url} className="w-3.5 h-3.5" />
-                          {l.label}
-                          <ExternalLink className="w-3 h-3 opacity-50" />
-                        </a>
-                      ))}
-                    </li>
+                    </Item>
                   );
                 })}
               </ul>
             )}
-          </section>
+          </Row>
         );
       case 'tasks':
         return (
-          <section key={id} className="py-3">
-            <Label icon={<ListChecks className="w-4 h-4 text-red-500" />} empty={dueTasks.length === 0 ? '3日以内の期限なし' : undefined}>校務の期限</Label>
+          <Row key={id} icon={<ListChecks className="w-4 h-4 text-red-500" />} title="校務">
             {dueTasks.length === 0 ? (
-              null
+              <Empty>3日以内の期限なし</Empty>
             ) : (
-              <ul className="space-y-2">
+              <ul>
                 {dueTasks.map((t) => {
                   const over = t.dueDate < todayKey;
                   const today = t.dueDate === todayKey;
                   return (
-                    <li key={t.id} className="flex items-center gap-3">
-                      <span
-                        className={`w-[6.25rem] shrink-0 text-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
-                          over
-                            ? 'bg-red-600 text-white'
-                            : today
-                              ? 'bg-amber-500 text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {over ? '期限切れ' : today ? '今日' : t.dueDate.slice(5).replace('-', '/')}
-                      </span>
-                      <span className="min-w-0 truncate text-base font-medium text-slate-900 dark:text-slate-100">{t.title}</span>
-                    </li>
+                    <Item
+                      key={t.id}
+                      tag={
+                        <Chip tone={over ? 'red' : today ? 'amber-solid' : 'slate'}>
+                          {over ? '期限切れ' : today ? '今日' : t.dueDate.slice(5).replace('-', '/')}
+                        </Chip>
+                      }
+                    >
+                      <span title={t.title}>{t.title}</span>
+                    </Item>
                   );
                 })}
               </ul>
             )}
-          </section>
+          </Row>
         );
       case 'inbox':
         return (
-          <section key={id} className="py-3 last:pb-0">
-            <Label icon={<Inbox className="w-4 h-4 text-amber-600" />} empty={inboxItems.length === 0 ? '空' : undefined}>あとで受信箱{inboxItems.length > 0 ? `（${inboxItems.length}）` : ''}</Label>
+          <Row key={id} icon={<Inbox className="w-4 h-4 text-amber-600" />} title={inboxItems.length > 0 ? `受信箱 ${inboxItems.length}` : '受信箱'}>
             {inboxItems.length === 0 ? (
-              null
+              <Empty>空</Empty>
             ) : (
-              <ul className="space-y-1">
+              <ul>
                 {inboxItems.slice(0, 5).map((i) => (
-                  <li key={i.id} className="text-base truncate text-slate-900 dark:text-slate-100">
-                    {i.from && <span className="text-xs text-slate-500 mr-2">{i.from}</span>}
-                    {i.text}
-                  </li>
+                  <Item key={i.id} tag={i.from ? <span className="text-sm text-slate-500 truncate">{i.from}</span> : null}>
+                    <span title={i.text}>{i.text}</span>
+                  </Item>
                 ))}
-                {inboxItems.length > 5 && <li className="text-xs text-slate-500">ほか{inboxItems.length - 5}件（画面上部の受信箱で確認）</li>}
+                {inboxItems.length > 5 && <li className="text-sm text-slate-500 min-h-9 flex items-center">ほか{inboxItems.length - 5}件（画面上部の受信箱で確認）</li>}
               </ul>
             )}
-          </section>
+          </Row>
         );
     }
   };
@@ -495,9 +532,9 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
       {isSettingsMode && <TodayCardsManager cards={cards} onSave={onSaveCard} onRemove={onRemoveCard} onMove={onMoveCard} onReopen={(id) => onSetCardDone(id, false)} />}
 
-      <div className="grid gap-6 lg:grid-cols-5 items-start">
-        <div className="lg:col-span-3 space-y-5">{leftBlocks.map((b) => render(b.id))}</div>
-        <div className="lg:col-span-2 rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 p-5 divide-y divide-slate-100 dark:divide-slate-800">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] items-start">
+        <div className="space-y-5">{leftBlocks.map((b) => render(b.id))}</div>
+        <div className="rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800 p-5 divide-y divide-slate-100 dark:divide-slate-800">
           {rightBlocks.map((b) => render(b.id))}
         </div>
       </div>
