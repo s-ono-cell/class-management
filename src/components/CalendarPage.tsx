@@ -28,12 +28,33 @@ function weekStart(d: Date): Date {
   return addDays(startOfDay(d), -d.getDay());
 }
 
+/** 黄色系のカレンダーは、指定の色（#F9DA78）に統一する */
+const YELLOW = '#F9DA78';
+function tune(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max === min) return hex;
+  const d = max - min;
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  const sat = d / max;
+  return h >= 40 && h <= 62 && sat > 0.4 && max > 180 ? YELLOW : hex;
+}
+/** 明るい背景には濃い文字を使う */
+const textOn = (hex: string) => (hex === YELLOW ? '#3D2F00' : '#fff');
+
 function Chip({ e, showTime = true, compact = false }: { e: CalendarEvent; showTime?: boolean; compact?: boolean }) {
   const text = `${showTime && !e.allDay ? `${hm(e.start)} ` : ''}${e.title}`;
   const cls = `block min-w-0 truncate rounded px-1 text-[11px] leading-[18px] ${compact ? '' : 'w-full'}`;
   const style: React.CSSProperties = e.allDay
-    ? { backgroundColor: e.color, color: '#fff' }
-    : { color: 'inherit', borderLeft: `3px solid ${e.color}`, backgroundColor: `${e.color}1F` };
+    ? { backgroundColor: tune(e.color), color: textOn(tune(e.color)) }
+    : { color: 'inherit', borderLeft: `3px solid ${tune(e.color)}`, backgroundColor: `${tune(e.color)}33` };
   const body = (
     <span className={cls} style={style} title={`${e.allDay ? '終日' : `${hm(e.start)}〜${hm(e.end)}`} ${e.title}`}>
       {text}
@@ -172,8 +193,8 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
           <div className="flex flex-wrap gap-x-3 gap-y-1 max-h-32 overflow-y-auto">
             {calendars.map((c) => (
               <label key={c.id} className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
-                <input type="checkbox" checked={c.selected} onChange={() => toggleCalendar(c.id)} style={{ accentColor: c.color }} />
-                <span className="inline-block w-2 h-2 rounded-sm" style={{ backgroundColor: c.color }} />
+                <input type="checkbox" checked={c.selected} onChange={() => toggleCalendar(c.id)} style={{ accentColor: tune(c.color) }} />
+                <span className="inline-block w-2 h-2 rounded-sm" style={{ backgroundColor: tune(c.color) }} />
                 <span className="truncate max-w-[12rem]">{c.name}</span>
               </label>
             ))}
