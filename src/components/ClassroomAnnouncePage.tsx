@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, Loader2, Megaphone, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import type { AnnounceTemplate } from '../hooks/useUserState';
 import {
   createAnnouncement,
   deleteAnnouncement,
@@ -10,15 +11,11 @@ import {
   type ScheduledAnnouncement,
 } from '../lib/classroom';
 
-interface Template {
-  id: string;
-  title: string;
-  text: string;
-}
-const TPL_KEY = 'infodesk_announce_templates';
-const loadTemplates = (): Template[] => {
+const LEGACY_TPL_KEY = 'infodesk_announce_templates';
+/** 以前この端末だけに保存していた定型文（クラウドへ一度だけ移す） */
+const loadLegacyTemplates = (): AnnounceTemplate[] => {
   try {
-    const raw = JSON.parse(localStorage.getItem(TPL_KEY) || '[]');
+    const raw = JSON.parse(localStorage.getItem(LEGACY_TPL_KEY) || '[]');
     return Array.isArray(raw)
       ? raw
           .filter((t) => t && typeof t.id === 'string' && typeof t.text === 'string')
@@ -93,7 +90,13 @@ const keep: {
   uid: string;
 } = { courses: null, scheduled: [], picked: [], text: '', when: '', now: false, uid: '' };
 
-export function ClassroomAnnouncePage() {
+interface PageProps {
+  templates: AnnounceTemplate[];
+  templatesLoaded: boolean;
+  onChangeTemplates: (t: AnnounceTemplate[]) => void;
+}
+
+export function ClassroomAnnouncePage({ templates, templatesLoaded, onChangeTemplates }: PageProps) {
   const { isDemo, user } = useAuth();
   // 別のアカウントでログインし直したときは、前の人の一覧・本文を引き継がない
   if (keep.uid !== (user?.uid ?? '')) {
@@ -104,7 +107,6 @@ export function ClassroomAnnouncePage() {
   const [text, setText] = useState(keep.text);
   const [when, setWhen] = useState(keep.when || defaultWhen());
   const [now, setNow] = useState(keep.now);
-  const [templates, setTemplates] = useState<Template[]>(loadTemplates);
   const [scheduled, setScheduled] = useState<ScheduledAnnouncement[]>(keep.scheduled);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -118,13 +120,20 @@ export function ClassroomAnnouncePage() {
     keep.now = now;
   }, [courses, scheduled, picked, text, when, now]);
 
+  // 以前の端末内の定型文を、クラウドが空のときだけ一度移す
   useEffect(() => {
-    try {
-      localStorage.setItem(TPL_KEY, JSON.stringify(templates));
-    } catch {
-      /* ignore */
+    if (!templatesLoaded || templates.length > 0) return;
+    const legacy = loadLegacyTemplates();
+    if (legacy.length > 0) {
+      onChangeTemplates(legacy);
+      try {
+        localStorage.removeItem(LEGACY_TPL_KEY);
+      } catch {
+        /* ignore */
+      }
     }
-  }, [templates]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templatesLoaded]);
 
   const courseName = (id: string) => {
     const c = courses?.find((x) => x.id === id);
@@ -204,7 +213,7 @@ export function ClassroomAnnouncePage() {
     if (!body) return;
     const title = window.prompt('定型文の名前', body.split('\n')[0].slice(0, 20));
     if (!title?.trim()) return;
-    setTemplates((p) => [...p, { id: crypto.randomUUID(), title: title.trim().slice(0, 40), text: body.slice(0, 5000) }].slice(-30));
+    onChangeTemplates([...templates, { id: crypto.randomUUID(), title: title.trim().slice(0, 40), text: body.slice(0, 5000) }].slice(-30));
   };
 
   return (
@@ -267,7 +276,7 @@ export function ClassroomAnnouncePage() {
                     <button type="button" onClick={() => setText(t.text)} className="px-2.5 py-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer" title={t.text}>
                       {t.title}
                     </button>
-                    <button type="button" aria-label={`${t.title}を削除`} onClick={() => window.confirm(`定型文「${t.title}」を削除しますか？`) && setTemplates((p) => p.filter((x) => x.id !== t.id))} className="px-1.5 text-slate-400 hover:text-rose-600 cursor-pointer">
+                    <button type="button" aria-label={`${t.title}を削除`} onClick={() => window.confirm(`定型文「${t.title}」を削除しますか？`) && onChangeTemplates(templates.filter((x) => x.id !== t.id))} className="px-1.5 text-slate-400 hover:text-rose-600 cursor-pointer">
                       ×
                     </button>
                   </span>
@@ -277,7 +286,7 @@ export function ClassroomAnnouncePage() {
               <div className="mt-1 flex justify-between text-[11px] text-slate-400">
                 <button type="button" onClick={saveTemplate} disabled={!text.trim()} className="inline-flex items-center gap-1 hover:text-slate-700 cursor-pointer disabled:opacity-40">
                   <Plus className="h-3 w-3" />
-                  この本文を定型文に登録（この端末に保存）
+                  この本文を定型文に登録
                 </button>
                 <span>{text.length}/5000</span>
               </div>
