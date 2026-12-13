@@ -279,7 +279,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
               placeholder={i === 0 ? '最優先の1つ' : i === 1 ? '2つ目（任意）' : '3つ目（任意）'}
               onChange={(e) => setGoals((p) => p.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))}
               className={`min-w-0 flex-1 bg-transparent py-1 outline-none border-b border-transparent focus:border-slate-300 dark:focus:border-slate-600 placeholder:text-slate-400 dark:placeholder:text-slate-600 ${
-                i === 0 ? 'text-2xl font-bold' : 'text-xl font-medium'
+                i === 0 ? 'text-xl font-bold' : 'text-lg font-medium'
               } ${g.done ? 'text-slate-400 line-through' : 'text-slate-900 dark:text-slate-50'}`}
             />
           </li>
@@ -317,7 +317,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
               >
                 <Check className="h-4 w-4" />
               </button>
-              <span className="text-lg font-semibold text-slate-900 dark:text-slate-50">{c.title}</span>
+              <span className="text-base font-semibold text-slate-900 dark:text-slate-50">{c.title}</span>
               <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-4 gap-y-1">
                 {c.links.map((l, i) => {
                   const href = fillDate(l.url, now);
@@ -351,16 +351,16 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
           {timeline.map((x) => {
             const isNext = x.key === nextKey;
             return (
-              <li key={x.key} className={`grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-x-3 py-1.5 ${x.past ? 'opacity-40' : ''}`}>
+              <li key={x.key} className={`grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-x-3 py-1 ${x.past ? 'opacity-40' : ''}`}>
                 <span className={`text-sm font-semibold tabular-nums ${isNext ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}>{x.time}</span>
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                   {x.kind === 'lesson' && <span className="text-xs font-bold text-amber-600 dark:text-amber-400">{x.sub}</span>}
                   {x.onClick ? (
-                    <button type="button" onClick={x.onClick} className="truncate text-left text-lg font-bold text-slate-900 dark:text-slate-50 hover:underline cursor-pointer" title={x.title}>
+                    <button type="button" onClick={x.onClick} className="truncate text-left text-base font-bold text-slate-900 dark:text-slate-50 hover:underline cursor-pointer" title={x.title}>
                       {x.title}
                     </button>
                   ) : (
-                    <span className={`truncate text-lg ${isNext ? 'font-bold' : 'font-medium'} text-slate-900 dark:text-slate-50`} title={x.title}>
+                    <span className={`truncate text-base ${isNext ? 'font-bold' : 'font-medium'} text-slate-900 dark:text-slate-50`} title={x.title}>
                       {x.title}
                     </span>
                   )}
@@ -396,7 +396,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                 <span className={`text-sm font-bold tabular-nums ${over ? 'text-red-600' : today ? 'text-amber-600' : 'text-slate-400 dark:text-slate-500'}`}>
                   {over ? '期限切れ' : today ? '今日' : t.dueDate.slice(5).replace('-', '/')}
                 </span>
-                <span className="truncate text-lg font-medium text-slate-900 dark:text-slate-50" title={t.title}>
+                <span className="truncate text-base font-medium text-slate-900 dark:text-slate-50" title={t.title}>
                   {t.title}
                 </span>
               </li>
@@ -452,8 +452,8 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
       <div className="grid gap-3 lg:grid-cols-[9rem_minmax(0,1.3fr)_minmax(0,1fr)] lg:items-stretch">
         <header className="lg:row-start-1 lg:pt-1">
-          <h2 className="text-3xl whitespace-nowrap font-black tracking-tight leading-none text-slate-900 dark:text-slate-50">{dateNum}</h2>
-          <p className="mt-2 text-xl font-medium text-slate-500 dark:text-slate-400">{dow}</p>
+          <h2 className="text-2xl whitespace-nowrap font-black tracking-tight leading-none text-slate-900 dark:text-slate-50">{dateNum}</h2>
+          <p className="mt-1 text-base font-medium text-slate-500 dark:text-slate-400">{dow}</p>
         </header>
         {shown('secretary') && (
           <div className="lg:col-start-2 lg:col-span-2 lg:row-start-1">
