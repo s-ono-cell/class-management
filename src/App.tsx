@@ -19,6 +19,7 @@ import { useStaffDesk } from './hooks/useStaffDesk';
 import { StaffDesk } from './components/StaffDesk';
 import { CalendarPage } from './components/CalendarPage';
 import { TodayPage } from './components/TodayPage';
+import { useTodayCards } from './hooks/useTodayCards';
 import { useInbox } from './hooks/useInbox';
 import { InboxBar } from './components/InboxBar';
 import { useStaffExtras } from './hooks/useStaffExtras';
@@ -54,6 +55,7 @@ function AuthenticatedWorkspace() {
   const { tasks: staffTasks, addTask, updateTask, moveTask, removeTask } = useStaffTasks();
   const { items: inboxItems, addItem: addInboxItem, removeItem: removeInboxItem } = useInbox();
   const desk = useStaffDesk();
+  const todayCards = useTodayCards();
   const [adminView, setAdminView] = useState<AdminView>('board');
   const { logs: studentLogs, saveLog, removeLog } = useStudentLogs();
   const { notes, recurring, saveNote, removeNote, saveRecurring, markRecurringAdded, removeRecurring } = useStaffExtras();
@@ -459,6 +461,11 @@ function AuthenticatedWorkspace() {
                 activeScheduleId={activeScheduleId}
                 staffTasks={staffTasks}
                 inboxItems={inboxItems}
+                cards={todayCards.cards}
+                onSaveCard={todayCards.saveCard}
+                onRemoveCard={todayCards.removeCard}
+                onMoveCard={todayCards.moveCard}
+                onSetCardDone={todayCards.setDone}
                 onOpenCalendar={handleSelectCalendar}
                 onOpenSubjectByName={handleSelectSubjectByName}
               />
