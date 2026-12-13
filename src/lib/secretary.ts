@@ -192,11 +192,13 @@ export async function generateBrief(input: SecretaryInput, cfg: SecretaryConfig)
       const model = getGenerativeModel(ai, {
         model: name,
         systemInstruction: SYSTEM,
-        generationConfig: { maxOutputTokens: 400, temperature: 0.3 },
+        generationConfig: { maxOutputTokens: 2500, temperature: 0.3 },
       });
       const res = await model.generateContent(prompt);
       const text = res.response.text().trim();
       if (!text) throw new Error('empty');
+      // 出力枠の不足で途中終了した場合は、そのモデルの結果を採用しない
+      if (res.response.candidates?.[0]?.finishReason === 'MAX_TOKENS') throw new Error('MAX_TOKENS');
       return { text, model: name };
     } catch (e) {
       if (!isModelUnavailable(e)) throw e;
