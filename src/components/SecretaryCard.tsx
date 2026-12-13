@@ -77,10 +77,10 @@ export function SecretaryCard({ input, ready, isSettingsMode }: Props) {
   if (!cfg.enabled && !isSettingsMode) return null;
 
   return (
-    <section className="rounded-md bg-violet-50 dark:bg-violet-950/30 ring-1 ring-violet-200 dark:ring-violet-900/60 shadow-sm p-5">
+    <section className="rounded-md bg-violet-50 dark:bg-violet-950/30 ring-1 ring-violet-200 dark:ring-violet-900/60 shadow-sm p-3.5">
       <div className="flex items-center gap-1.5 pb-1">
         <UserRound className="w-4 h-4 text-violet-500" />
-        <h3 className="text-xs font-bold tracking-wide text-violet-700 dark:text-violet-300">秘書</h3>
+        <h3 className="text-sm font-bold tracking-wide text-violet-700 dark:text-violet-300">秘書</h3>
         <span className="flex-1" />
         {when && !loading && (
           <span className="text-[10px] text-slate-400 tabular-nums">
