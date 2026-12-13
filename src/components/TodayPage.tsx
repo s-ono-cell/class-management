@@ -421,7 +421,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   return (
     <div className="mx-auto max-w-6xl pt-3">
-      <header className="mb-5 flex items-end gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <header className="mb-5 flex items-end gap-4">
         <h2 className="text-5xl font-black tracking-tight text-slate-900 dark:text-slate-50">{dateNum}</h2>
         <span className="pb-1 text-2xl font-medium text-slate-500 dark:text-slate-400">{dow}</span>
       </header>
@@ -446,13 +446,18 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         </div>
       )}
 
-      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <div className="space-y-8">
-          {shown('secretary') && <SecretaryCard input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />}
+      {shown('secretary') && (
+        <div className="border-b border-slate-300 dark:border-slate-700 pb-6">
+          <SecretaryCard input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />
+        </div>
+      )}
+
+      <div className="grid lg:grid-cols-2">
+        <div className="space-y-6 py-6 lg:pr-8 lg:border-r border-slate-300 dark:border-slate-700">
           {bright(goalsPanel, 'goals')}
           {bright(cardsPanel, 'cards')}
         </div>
-        <div className="space-y-8">
+        <div className="space-y-6 py-6 lg:pl-8 border-t lg:border-t-0 border-slate-300 dark:border-slate-700">
           {bright(timelinePanel, 'timeline')}
           {bright(tasksPanel, 'tasks')}
           {bright(inboxPanel, 'inbox')}
