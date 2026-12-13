@@ -28,12 +28,24 @@ function weekStart(d: Date): Date {
   return addDays(startOfDay(d), -d.getDay());
 }
 
+/** 黄色など明るい色は白文字が読みにくいので、少し濃くする（明るいほど強く） */
+function deepen(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const k = lum > 0.6 ? 0.62 : 0.8;
+  const h = (v: number) => Math.round(v * k).toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}`;
+}
+
 function Chip({ e, showTime = true, compact = false }: { e: CalendarEvent; showTime?: boolean; compact?: boolean }) {
   const text = `${showTime && !e.allDay ? `${hm(e.start)} ` : ''}${e.title}`;
   const cls = `block min-w-0 truncate rounded px-1 text-[11px] leading-[18px] ${compact ? '' : 'w-full'}`;
   const style: React.CSSProperties = e.allDay
-    ? { backgroundColor: e.color, color: '#fff' }
-    : { color: 'inherit', borderLeft: `3px solid ${e.color}`, backgroundColor: `${e.color}1F` };
+    ? { backgroundColor: deepen(e.color), color: '#fff' }
+    : { color: 'inherit', borderLeft: `3px solid ${deepen(e.color)}`, backgroundColor: `${e.color}33` };
   const body = (
     <span className={cls} style={style} title={`${e.allDay ? '終日' : `${hm(e.start)}〜${hm(e.end)}`} ${e.title}`}>
       {text}
@@ -172,8 +184,8 @@ export function CalendarPage({ isSettingsMode }: { isSettingsMode: boolean }) {
           <div className="flex flex-wrap gap-x-3 gap-y-1 max-h-32 overflow-y-auto">
             {calendars.map((c) => (
               <label key={c.id} className="inline-flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
-                <input type="checkbox" checked={c.selected} onChange={() => toggleCalendar(c.id)} style={{ accentColor: c.color }} />
-                <span className="inline-block w-2 h-2 rounded-sm" style={{ backgroundColor: c.color }} />
+                <input type="checkbox" checked={c.selected} onChange={() => toggleCalendar(c.id)} style={{ accentColor: deepen(c.color) }} />
+                <span className="inline-block w-2 h-2 rounded-sm" style={{ backgroundColor: deepen(c.color) }} />
                 <span className="truncate max-w-[12rem]">{c.name}</span>
               </label>
             ))}
