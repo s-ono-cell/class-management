@@ -17,12 +17,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { OperationType, db, handleFirestoreError } from '../lib/firebase';
 import { sanitizeBoundedString, sanitizeIconKey, sanitizeUrl } from '../lib/firestoreValidation';
 
-export interface StaffTodo {
-  id: string;
-  text: string;
-  done: boolean;
-  createdAt: number;
-}
 export interface StaffLink {
   id: string;
   group: string;
@@ -64,7 +58,6 @@ function cleanLink(i: StaffLinkInput) {
 export function useStaffDesk() {
   const { user, authReady } = useAuth();
   const uid = user?.uid ?? null;
-  const [todos, setTodos] = useState<StaffTodo[]>([]);
   const [links, setLinks] = useState<StaffLink[]>([]);
   const [groups, setGroups] = useState<StaffLinkGroup[]>([]);
   const [groupsLoaded, setGroupsLoaded] = useState(false);
@@ -72,29 +65,14 @@ export function useStaffDesk() {
 
   useEffect(() => {
     if (!authReady || !uid) {
-      setTodos([]);
       setLinks([]);
       setGroups([]);
       setGroupsLoaded(false);
       setLinksLoaded(false);
       return;
     }
-    const tp = `users/${uid}/staffTodos`;
     const lp = `users/${uid}/staffLinks`;
     const gp = `users/${uid}/staffLinkGroups`;
-    const u1 = onSnapshot(
-      query(collection(db, tp), where('ownerId', '==', uid), limit(300)),
-      (snap) =>
-        setTodos(
-          snap.docs
-            .map((d) => {
-              const x = d.data({ serverTimestamps: 'estimate' });
-              return { id: d.id, text: String(x.text ?? ''), done: x.done === true, createdAt: ms(x.createdAt) };
-            })
-            .sort((a, b) => a.createdAt - b.createdAt)
-        ),
-      (err) => handleFirestoreError(err, OperationType.LIST, tp)
-    );
     const u2 = onSnapshot(
       query(collection(db, lp), where('ownerId', '==', uid), limit(300)),
       (snap) => {
@@ -134,7 +112,6 @@ export function useStaffDesk() {
       (err) => handleFirestoreError(err, OperationType.LIST, gp)
     );
     return () => {
-      u1();
       u2();
       u3();
     };
@@ -158,62 +135,6 @@ export function useStaffDesk() {
       }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `users/${uid}/staffLinkGroups/${id}`));
     });
   }, [uid, groupsLoaded, linksLoaded, groups.length, links]);
-
-  const addTodo = useCallback(
-    (text: string) => {
-      if (!uid) return;
-      const t = sanitizeBoundedString(text, 300);
-      if (!t) return;
-      const id = crypto.randomUUID();
-      const path = `users/${uid}/staffTodos/${id}`;
-      void setDoc(doc(db, 'users', uid, 'staffTodos', id), {
-        ownerId: uid,
-        text: t,
-        done: false,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
-    },
-    [uid]
-  );
-
-  const updateTodo = useCallback(
-    (id: string, patch: { text?: string; done?: boolean }) => {
-      if (!uid) return;
-      const data: Record<string, unknown> = { updatedAt: serverTimestamp() };
-      if (patch.text !== undefined) {
-        const t = sanitizeBoundedString(patch.text, 300);
-        if (!t) return;
-        data.text = t;
-      }
-      if (patch.done !== undefined) data.done = patch.done;
-      const path = `users/${uid}/staffTodos/${id}`;
-      void updateDoc(doc(db, 'users', uid, 'staffTodos', id), data).catch((err) =>
-        handleFirestoreError(err, OperationType.UPDATE, path)
-      );
-    },
-    [uid]
-  );
-
-  const removeTodo = useCallback(
-    (id: string) => {
-      if (!uid) return;
-      const path = `users/${uid}/staffTodos/${id}`;
-      void deleteDoc(doc(db, 'users', uid, 'staffTodos', id)).catch((err) =>
-        handleFirestoreError(err, OperationType.DELETE, path)
-      );
-    },
-    [uid]
-  );
-
-  const clearDoneTodos = useCallback(() => {
-    if (!uid) return;
-    const done = todos.filter((t) => t.done);
-    if (done.length === 0) return;
-    const batch = writeBatch(db);
-    done.forEach((t) => batch.delete(doc(db, 'users', uid, 'staffTodos', t.id)));
-    void batch.commit().catch((err) => handleFirestoreError(err, OperationType.DELETE, `users/${uid}/staffTodos`));
-  }, [uid, todos]);
 
   const saveLink = useCallback(
     (id: string | null, input: StaffLinkInput) => {
@@ -326,5 +247,5 @@ export function useStaffDesk() {
     [uid, groups, links]
   );
 
-  return { groups, addGroup, renameGroup, moveGroup, removeGroup, todos, links, addTodo, updateTodo, removeTodo, clearDoneTodos, saveLink, removeLink, moveLink };
+  return { groups, addGroup, renameGroup, moveGroup, removeGroup, links, saveLink, removeLink, moveLink };
 }

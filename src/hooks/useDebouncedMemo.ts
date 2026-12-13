@@ -30,7 +30,8 @@ function toMillis(val: unknown, fallback = Date.now()): number {
   return fallback;
 }
 
-export function useDebouncedMemo() {
+/** collectionName: 'memos'（授業）/ 'staffMemos'（校務） */
+export function useDebouncedMemo(col: 'memos' | 'staffMemos' = 'memos') {
   const { user, authReady } = useAuth();
   const uid = user?.uid ?? null;
 
@@ -51,7 +52,7 @@ export function useDebouncedMemo() {
       return;
     }
 
-    const memosPath = `users/${uid}/memos`;
+    const memosPath = `users/${uid}/${col}`;
     const unsubscribe = onSnapshot(
       query(collection(db, memosPath), where('ownerId', '==', uid), limit(100)),
       (snap) => {
@@ -88,9 +89,9 @@ export function useDebouncedMemo() {
     async (memoId: string, content: string) => {
       if (!uid) return;
       const bounded = content.slice(0, LIMITS.MEMO_CONTENT_MAX);
-      const path = `users/${uid}/memos/${memoId}`;
+      const path = `users/${uid}/${col}/${memoId}`;
       try {
-        await updateDoc(doc(db, 'users', uid, 'memos', memoId), {
+        await updateDoc(doc(db, 'users', uid, col, memoId), {
           content: bounded,
           updatedAt: serverTimestamp(),
         });
@@ -143,12 +144,12 @@ export function useDebouncedMemo() {
     if (!uid) return null;
     const id = crypto.randomUUID();
     const minOrder = memos.reduce((m, item) => Math.min(m, item.order), 0);
-    const path = `users/${uid}/memos/${id}`;
+    const path = `users/${uid}/${col}/${id}`;
     setActiveMemoId(id);
     setDraftContent('');
     setSaveStatus('saved');
 
-    void setDoc(doc(db, 'users', uid, 'memos', id), {
+    void setDoc(doc(db, 'users', uid, col, id), {
       ownerId: uid,
       content: '',
       order: minOrder - 1,
@@ -172,8 +173,8 @@ export function useDebouncedMemo() {
         setDraftContent(null);
         setSaveStatus('saved');
       }
-      const path = `users/${uid}/memos/${id}`;
-      void deleteDoc(doc(db, 'users', uid, 'memos', id)).catch((err) =>
+      const path = `users/${uid}/${col}/${id}`;
+      void deleteDoc(doc(db, 'users', uid, col, id)).catch((err) =>
         handleFirestoreError(err, OperationType.DELETE, path)
       );
     },
@@ -191,16 +192,16 @@ export function useDebouncedMemo() {
       const fromMemo = memos[idx];
       const toMemo = memos[targetIdx];
       const batch = writeBatch(db);
-      batch.update(doc(db, 'users', uid, 'memos', fromMemo.id), {
+      batch.update(doc(db, 'users', uid, col, fromMemo.id), {
         order: toMemo.order,
         updatedAt: serverTimestamp(),
       });
-      batch.update(doc(db, 'users', uid, 'memos', toMemo.id), {
+      batch.update(doc(db, 'users', uid, col, toMemo.id), {
         order: fromMemo.order,
         updatedAt: serverTimestamp(),
       });
       void batch.commit().catch((err) =>
-        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/memos`)
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/${col}`)
       );
     },
     [uid, memos]
@@ -220,8 +221,8 @@ export function useDebouncedMemo() {
     if (currentId && uid) {
       if (!currentText.trim()) {
         pendingWriteRef.current = null;
-        const path = `users/${uid}/memos/${currentId}`;
-        void deleteDoc(doc(db, 'users', uid, 'memos', currentId)).catch((err) =>
+        const path = `users/${uid}/${col}/${currentId}`;
+        void deleteDoc(doc(db, 'users', uid, col, currentId)).catch((err) =>
           handleFirestoreError(err, OperationType.DELETE, path)
         );
       } else if (pendingWriteRef.current && pendingWriteRef.current.id === currentId) {
@@ -241,7 +242,7 @@ export function useDebouncedMemo() {
       }
       if (pendingWriteRef.current && uid) {
         const { id, content } = pendingWriteRef.current;
-        void updateDoc(doc(db, 'users', uid, 'memos', id), {
+        void updateDoc(doc(db, 'users', uid, col, id), {
           content: content.slice(0, LIMITS.MEMO_CONTENT_MAX),
           updatedAt: serverTimestamp(),
         }).catch(() => {});

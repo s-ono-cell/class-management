@@ -627,6 +627,27 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId) && isValidId(memoId);
       }
 
+      match /staffMemos/{memoId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(memoId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(memoId)
+          && isValidMemo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(memoId)
+          && isValidMemo(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['order', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(memoId);
+      }
+
       match /subjects/{subjectId} {
         allow get: if isVerifiedOwner(userId) && isValidId(subjectId);
         allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;

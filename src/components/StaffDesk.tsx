@@ -1,60 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { MemoPane } from './MemoPane';
 import { FAVICON_ICON, FaviconImg, MenuIconPicker } from './SidebarMenu';
 import { getMenuIconOption } from '../lib/menuIcons';
 import {
   type StaffLinkGroup,
   type StaffLink,
   type StaffLinkInput,
-  type StaffTodo,
 } from '../hooks/useStaffDesk';
 
 interface Props {
   isSettingsMode: boolean;
-  todos: StaffTodo[];
   links: StaffLink[];
   groups: StaffLinkGroup[];
   onAddGroup: (name: string) => void;
   onRenameGroup: (id: string, name: string) => void;
   onMoveGroup: (id: string, dir: -1 | 1) => void;
   onRemoveGroup: (id: string) => void;
-  onAddTodo: (text: string) => void;
-  onUpdateTodo: (id: string, patch: { text?: string; done?: boolean }) => void;
-  onRemoveTodo: (id: string) => void;
-  onClearDone: () => void;
   onSaveLink: (id: string | null, input: StaffLinkInput) => void;
   onRemoveLink: (id: string) => void;
   onMoveLink: (id: string, dir: -1 | 1) => void;
-}
-
-function TodoText({ text, done, onCommit }: { text: string; done: boolean; onCommit: (t: string) => void }) {
-  const [draft, setDraft] = useState(text);
-  useEffect(() => setDraft(text), [text]);
-  const commit = () => {
-    const n = draft.trim();
-    if (!n) return setDraft(text);
-    if (n !== text) onCommit(n);
-  };
-  return (
-    <input
-      value={draft}
-      title={draft}
-      maxLength={300}
-      aria-label="やることを編集"
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
-        else if (e.key === 'Escape') {
-          setDraft(text);
-          e.currentTarget.blur();
-        }
-      }}
-      className={`flex-1 min-w-0 truncate text-xs bg-transparent rounded px-1 py-0.5 -mx-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-800 focus:outline-none ${
-        done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'
-      }`}
-    />
-  );
 }
 
 const EMOJI_HEAD = /^\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*/u;
@@ -133,23 +98,16 @@ function GroupHeader({
 
 export const StaffDesk = React.memo(function StaffDesk({
   isSettingsMode,
-  todos,
   links,
   groups: groupDocs,
   onAddGroup,
   onRenameGroup,
   onMoveGroup,
   onRemoveGroup,
-  onAddTodo,
-  onUpdateTodo,
-  onRemoveTodo,
-  onClearDone,
   onSaveLink,
   onRemoveLink,
   onMoveLink,
 }: Props) {
-  const [draft, setDraft] = useState('');
-  const [onlyOpen, setOnlyOpen] = useState(false);
   const [form, setForm] = useState<{ id: string | null; group: string; label: string; url: string; icon: string } | null>(null);
 
   const [newGroup, setNewGroup] = useState<string | null>(null);
@@ -157,15 +115,7 @@ export const StaffDesk = React.memo(function StaffDesk({
   links.forEach((l) => {
     if (!groups.includes(l.group)) groups.push(l.group);
   });
-  const doneCount = todos.filter((t) => t.done).length;
-  const shown = onlyOpen ? todos.filter((t) => !t.done) : todos;
 
-  const submitTodo = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!draft.trim()) return;
-    onAddTodo(draft);
-    setDraft('');
-  };
   const submitLink = (e: React.FormEvent) => {
     e.preventDefault();
     if (!form || !form.group.trim() || !form.label.trim() || !form.url.trim()) return;
@@ -180,56 +130,9 @@ export const StaffDesk = React.memo(function StaffDesk({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 lg:h-60 shrink-0">
-      <section className={panel}>
-        <div className={head}>
-          <h2 className="text-sm font-bold text-[#EA4335]">やることリスト（校務）</h2>
-          <span className="text-[11px] text-slate-400 tabular-nums">{todos.length - doneCount}件</span>
-          <div className="ml-auto flex items-center gap-2 text-xs text-slate-500">
-            <label className="flex items-center gap-1 cursor-pointer">
-              <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />
-              未完了のみ
-            </label>
-            {doneCount > 0 && (
-              <button type="button" onClick={onClearDone} className="hover:text-rose-600 cursor-pointer">
-                完了を削除
-              </button>
-            )}
-          </div>
-        </div>
-        <form onSubmit={submitTodo} className="px-3 py-1.5 shrink-0">
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            maxLength={300}
-            placeholder="やることを追加（Enter）"
-            aria-label="校務のやることを追加"
-            className={`${inp} w-full`}
-          />
-        </form>
-        <ul className="flex-1 min-h-0 overflow-y-auto px-3 pb-2">
-          {shown.length === 0 && <li className="text-xs text-slate-400 py-2">なし</li>}
-          {shown.map((t) => (
-            <li key={t.id} className="group/t flex items-center gap-2 py-0.5">
-              <input
-                type="checkbox"
-                checked={t.done}
-                onChange={() => onUpdateTodo(t.id, { done: !t.done })}
-                aria-label={`${t.text}を完了にする`}
-                className="shrink-0 cursor-pointer"
-              />
-              <TodoText text={t.text} done={t.done} onCommit={(text) => onUpdateTodo(t.id, { text })} />
-              <button
-                type="button"
-                onClick={() => onRemoveTodo(t.id)}
-                aria-label={`${t.text}を削除`}
-                className="opacity-0 group-hover/t:opacity-100 focus-visible:opacity-100 text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="min-h-0 lg:h-full">
+        <MemoPane collectionName="staffMemos" title="メモ（校務）" />
+      </div>
 
       <section className={panel}>
         <div className={head}>

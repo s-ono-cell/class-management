@@ -18,9 +18,13 @@ function parseMemoLines(content: string): { title: string; bodyPreview: string }
 
 interface MemoPaneProps {
   expandAll?: boolean;
+  /** 保存先。校務は 'staffMemos'（赤系の見た目） */
+  collectionName?: 'memos' | 'staffMemos';
+  title?: string;
 }
 
-export const MemoPane = React.memo(function MemoPane({ expandAll = false }: MemoPaneProps) {
+export const MemoPane = React.memo(function MemoPane({ expandAll = false, collectionName = 'memos', title = 'メモ' }: MemoPaneProps) {
+  const isStaff = collectionName === 'staffMemos';
   const {
     memos,
     activeMemo,
@@ -31,7 +35,7 @@ export const MemoPane = React.memo(function MemoPane({ expandAll = false }: Memo
     removeMemo,
     moveMemo,
     updateContent,
-  } = useDebouncedMemo();
+  } = useDebouncedMemo(collectionName);
 
   const [copied, setCopied] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -59,20 +63,28 @@ export const MemoPane = React.memo(function MemoPane({ expandAll = false }: Memo
 
   return (
     <section
-      aria-label="メモ"
+      aria-label={title}
       className="flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden h-full"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1 bg-[#E8F0FE]/70 dark:bg-blue-950/30 border-b border-[#D2E3FC]/70 dark:border-blue-900/50">
+      <div className={`flex flex-wrap items-center justify-between gap-2 px-3 py-1 border-b ${
+          isStaff
+            ? 'bg-[#FCE8E6]/70 dark:bg-rose-950/30 border-[#FAD2CF]/70 dark:border-rose-900/50'
+            : 'bg-[#E8F0FE]/70 dark:bg-blue-950/30 border-[#D2E3FC]/70 dark:border-blue-900/50'
+        }`}>
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-[#1967D2] dark:text-blue-200">
-            メモ
+          <h2 className={`text-sm font-semibold ${isStaff ? 'text-[#EA4335] dark:text-rose-300' : 'text-[#1967D2] dark:text-blue-200'}`}>
+            {title}
           </h2>
           <button
             type="button"
             onClick={handleAddMemo}
             aria-label="メモを追加"
             title="メモを追加"
-            className="inline-flex items-center justify-center w-6 h-6 rounded-md border border-[#AECBFA] dark:border-blue-800 bg-white dark:bg-slate-800 text-[#1A73E8] dark:text-blue-200 hover:bg-[#E8F0FE] dark:hover:bg-blue-900/60 transition-colors cursor-pointer"
+            className={`inline-flex items-center justify-center w-6 h-6 rounded-md border bg-white dark:bg-slate-800 transition-colors cursor-pointer ${
+              isStaff
+                ? 'border-[#F6B8B2] dark:border-rose-800 text-[#EA4335] dark:text-rose-300 hover:bg-[#FCE8E6] dark:hover:bg-rose-900/40'
+                : 'border-[#AECBFA] dark:border-blue-800 text-[#1A73E8] dark:text-blue-200 hover:bg-[#E8F0FE] dark:hover:bg-blue-900/60'
+            }`}
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
