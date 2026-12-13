@@ -100,7 +100,6 @@ export interface SecretaryInput {
   events: { allDay: boolean; start: Date; end: Date; title: string }[];
   tasks: StaffTask[]; // 期限3日以内
   todayKey: string;
-  goals: string[]; // 入力済みのゴール
   inboxCount: number;
 }
 
@@ -165,7 +164,6 @@ export function buildContext(i: SecretaryInput, cfg: SecretaryConfig): string {
     L.push(`  期限 ${rel}${cfg.sendTaskTitles ? ` ${t.title.slice(0, 40)}` : ''}`);
   }
 
-  L.push(`【今日のゴール】 ${i.goals.length ? i.goals.join(' / ') : '未入力'}`);
   L.push(`【あとで受信箱】 ${i.inboxCount}件`);
   return L.join('\n');
 }
@@ -174,7 +172,7 @@ const SYSTEM = [
   'あなたは教員付きの事務的な秘書です。以下のデータだけを根拠に、今朝のブリーフを日本語で作ります。',
   '形式: 箇条書きや番号・見出しは付けず、短い文を改行で区切る。全体で最大5行。敬体だが簡潔に。挨拶・前置き・感想は不要。',
   '内容の優先順（該当するものだけ書く。データにない項目は、「なし」とも書かず、触れない）:',
-  '朝の枠があれば、そのリンク名から朝のやること / 今日の授業の流れと、各授業の前回の状況・次の計画 / 山場（予定の時刻・期限が近い校務）/ ゴールが未入力なら最優先の1つの提案。',
+  '朝の枠があれば、そのリンク名から朝のやること / 今日の授業の流れと、各授業の前回の状況・次の計画 / 山場（予定の時刻・期限が近い校務）。ゴールの入力状況や提案には触れない。',
   '授業も予定もない日は、1〜2行で終える。',
   'データにない事実は書かない。生徒・保護者の個人情報を推測しない。',
 ].join('\n');
@@ -249,6 +247,5 @@ export function localBrief(i: SecretaryInput): string {
   if (timed.length) L.push(`予定: ${timed.length}件（最初は${hhmm(timed[0].start)}）`);
   if (i.tasks.length) L.push(`校務: 期限3日以内が${i.tasks.length}件`);
   if (i.cards.length) L.push(`定型作業: ${i.cards.length}件が未完了`);
-  if (i.goals.length === 0) L.push('ゴール: 未入力です。最優先の1つを決めましょう。');
   return L.join('\n');
 }
