@@ -172,19 +172,21 @@ const SYSTEM = [
   'データにない事実は書かない。生徒・保護者の個人情報を推測しない。',
 ].join('\n');
 
-/** モデル名が見つからない（404）エラーか */
-export const isModelNotFound = (e: unknown): boolean =>
-  /404|NOT_FOUND|is not found|no longer available|not supported for generateContent/i.test(e instanceof Error ? e.message : String(e));
+/** そのモデルが使えない（見つからない404／無料枠の上限429）エラーか。次のモデルを試す対象 */
+export const isModelUnavailable = (e: unknown): boolean =>
+  /404|429|NOT_FOUND|RESOURCE_EXHAUSTED|quota|is not found|no longer available|not supported for generateContent/i.test(
+    e instanceof Error ? e.message : String(e)
+  );
 
 /** 設定のモデルを先頭に、使えるモデルが見つかるまで順に試す */
-const FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+const FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
 
 export async function generateBrief(input: SecretaryInput, cfg: SecretaryConfig): Promise<{ text: string; model: string }> {
   const { getAI, getGenerativeModel, GoogleAIBackend } = await import('firebase/ai');
   const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
   const prompt = buildContext(input, cfg);
   const candidates = [cfg.model, ...FALLBACK_MODELS.filter((m) => m !== cfg.model)];
-  let lastErr: unknown = null;
+  const failures: string[] = [];
   for (const name of candidates) {
     try {
       const model = getGenerativeModel(ai, {
@@ -197,11 +199,12 @@ export async function generateBrief(input: SecretaryInput, cfg: SecretaryConfig)
       if (!text) throw new Error('empty');
       return { text, model: name };
     } catch (e) {
-      lastErr = e;
-      if (!isModelNotFound(e)) throw e;
+      if (!isModelUnavailable(e)) throw e;
+      const code = /429|RESOURCE_EXHAUSTED|quota/i.test(e instanceof Error ? e.message : '') ? '上限' : '未提供';
+      failures.push(`${name}:${code}`);
     }
   }
-  throw lastErr ?? new Error('no model');
+  throw new Error(`NOT_FOUND 試したモデル: ${failures.join(', ')}`);
 }
 
 /** AIを使えない/準備中のときの、決まった形の要約 */
