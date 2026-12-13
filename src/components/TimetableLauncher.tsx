@@ -724,7 +724,8 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
               </div>
 
               <div className="flex flex-col gap-1 p-1.5">
-                {periods.map((period) => {
+                {periods.flatMap((period) => {
+                  const cellOut = ((): React.ReactNode => {
                   const periodSlots = slotMapByDayAndPeriod[day][period] ?? [];
                   const cellKey = `${day}-${period}`;
                   const isCurrentCellActive =
@@ -1054,6 +1055,9 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                       )}
                     </div>
                   ));
+                  })();
+                  // 4限と5限の間は、昼休みをはさむので少しあける
+                  return period === 5 ? [<div key="lunch-gap" className="h-3" aria-hidden="true" />, cellOut] : [cellOut];
                 })}
               </div>
             </div>
