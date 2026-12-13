@@ -19,8 +19,9 @@ const friendlyError = (e: unknown): string => {
   if (/403|permission|not enabled|has not been used|API.*disabled|SERVICE_DISABLED|PERMISSION_DENIED/i.test(m))
     return '準備中です。Firebaseコンソールの「AI Logic」で Gemini Developer API を有効にしてください。';
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return '無料枠の上限に達しました。しばらくしてから「更新」してください。';
-  if (/404|not found|model/i.test(m)) return 'モデル名が使えません。設定でモデル名を確認してください。';
-  return `生成できませんでした: ${m.slice(0, 100)}`;
+  if (/404|NOT_FOUND|is not found|not supported for generateContent/i.test(m))
+    return `モデル名が使えません（${m.replace(/\s+/g, ' ').slice(0, 120)}）。設定でモデル名を変えてください。`;
+  return `生成できませんでした: ${m.replace(/\s+/g, ' ').slice(0, 160)}`;
 };
 
 interface Props {

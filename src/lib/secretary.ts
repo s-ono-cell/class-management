@@ -22,7 +22,7 @@ export const DEFAULT_SECRETARY_CONFIG: SecretaryConfig = {
   sendEventTitles: false,
   sendTaskTitles: false,
   sendProgressNotes: false,
-  model: 'gemini-3.6-flash',
+  model: 'gemini-2.5-flash',
 };
 const CFG_KEY = 'infodesk_secretary_cfg';
 const BRIEF_KEY = 'infodesk_secretary_brief';
@@ -36,7 +36,10 @@ export function loadSecretaryConfig(): SecretaryConfig {
         sendEventTitles: Boolean(raw.sendEventTitles),
         sendTaskTitles: Boolean(raw.sendTaskTitles),
         sendProgressNotes: Boolean(raw.sendProgressNotes),
-        model: typeof raw.model === 'string' && raw.model.trim() ? raw.model.trim().slice(0, 60) : DEFAULT_SECRETARY_CONFIG.model,
+        model:
+          typeof raw.model === 'string' && raw.model.trim() && raw.model.trim() !== 'gemini-3.6-flash'
+            ? raw.model.trim().slice(0, 60)
+            : DEFAULT_SECRETARY_CONFIG.model,
       };
     }
   } catch {
