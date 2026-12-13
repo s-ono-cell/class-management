@@ -525,7 +525,22 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                 <Plus className="w-3.5 h-3.5" />
                 <span>時限を追加</span>
               </button>
-              {!editingSchedule.periods.some((p) => p.period === 0) && (
+              {slots.some((s) => s.period === 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const morning = slots.filter((s) => s.period === 0);
+                    if (window.confirm(`朝のコマ（${morning.length}件）をすべて削除しますか？`)) {
+                      morning.forEach((s) => onRemoveSlot(s.id));
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>朝のコマをすべて削除</span>
+                </button>
+              )}
+              {!slots.some((s) => s.period === 0) && !editingSchedule.periods.some((p) => p.period === 0) && (
                 <button
                   type="button"
                   onClick={() => onAddSchedulePeriod(editingSchedule.id, true)}
