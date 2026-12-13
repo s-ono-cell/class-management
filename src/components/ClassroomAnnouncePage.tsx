@@ -30,6 +30,41 @@ const loadTemplates = (): Template[] => {
   }
 };
 
+/** クラス名から「関連グループ」を決める（学年・クラス記号などを除いた共通部分） */
+function groupKey(name: string): string {
+  const n = name.trim();
+  const y = /^\d{4}\s*(\d+期)/.exec(n);
+  if (y) return y[1];
+  const base = n
+    .replace(/[（(]\s*(?:中|高)?\d[A-Za-z]*\s*[）)]/g, '')
+    .replace(/[（(](?:文系|理系)[）)]/g, '')
+    .replace(/\s*(?:中|高)\d[A-Za-z]*$/, '')
+    .trim();
+  return base || n;
+}
+interface Group {
+  key: string;
+  items: CourseInfo[];
+}
+function groupCourses(courses: CourseInfo[]): Group[] {
+  const map = new Map<string, CourseInfo[]>();
+  for (const c of courses) {
+    const k = groupKey(c.name);
+    map.set(k, [...(map.get(k) ?? []), c]);
+  }
+  const multi: Group[] = [];
+  const single: CourseInfo[] = [];
+  map.forEach((items, key) => {
+    if (items.length > 1) multi.push({ key, items });
+    else single.push(...items);
+  });
+  const byName = (a: CourseInfo, b: CourseInfo) => a.name.localeCompare(b.name, 'ja', { numeric: true });
+  multi.forEach((g) => g.items.sort(byName));
+  multi.sort((a, b) => a.key.localeCompare(b.key, 'ja', { numeric: true }));
+  single.sort(byName);
+  return single.length ? [...multi, { key: 'その他', items: single }] : multi;
+}
+
 const pad = (n: number) => String(n).padStart(2, '0');
 /** datetime-local 用（端末のローカル時刻）。既定は「明日の 8:00」 */
 const defaultWhen = () => {
@@ -169,15 +204,34 @@ export function ClassroomAnnouncePage() {
           <div className="space-y-3">
             <div>
               <p className="mb-1 text-xs font-bold text-slate-500">投稿するクラス（複数可）</p>
-              <div className="flex flex-wrap gap-x-4 gap-y-1">
-                {courses.length === 0 && <span className="text-sm text-slate-400">担当しているクラスがありません</span>}
-                {courses.map((c) => (
-                  <label key={c.id} className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-                    <input type="checkbox" checked={picked.includes(c.id)} onChange={() => setPicked((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id]))} />
-                    {c.name}
-                    {c.section && <span className="text-xs text-slate-400">{c.section}</span>}
-                  </label>
-                ))}
+              {courses.length === 0 && <span className="text-sm text-slate-400">担当しているクラスがありません</span>}
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded border border-slate-200 dark:border-slate-800">
+                {groupCourses(courses).map((g) => {
+                  const ids = g.items.map((c) => c.id);
+                  const all = ids.every((id) => picked.includes(id));
+                  return (
+                    <div key={g.key} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-3 px-3 py-2">
+                      <label className="flex items-start gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer" title="このグループをまとめて選択">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={all}
+                          onChange={() => setPicked((p) => (all ? p.filter((x) => !ids.includes(x)) : Array.from(new Set([...p, ...ids]))))}
+                        />
+                        {g.key}
+                      </label>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1">
+                        {g.items.map((c) => (
+                          <label key={c.id} className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
+                            <input type="checkbox" checked={picked.includes(c.id)} onChange={() => setPicked((p) => (p.includes(c.id) ? p.filter((x) => x !== c.id) : [...p, c.id]))} />
+                            {c.name}
+                            {c.section && <span className="text-xs text-slate-400">{c.section}</span>}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
