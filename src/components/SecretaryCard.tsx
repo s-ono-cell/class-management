@@ -49,12 +49,6 @@ export function SecretaryCard({ input, ready, isSettingsMode }: Props) {
       const b = { date: inputRef.current.todayKey, text, at: Date.now(), model, ms };
       saveBrief(b);
       setBrief(b);
-      // 使えたモデルを覚えておく
-      if (model !== cfg.model) {
-        const next = { ...cfg, model };
-        setCfg(next);
-        saveSecretaryConfig(next);
-      }
     } catch (e) {
       setError(friendlyError(e));
     } finally {
