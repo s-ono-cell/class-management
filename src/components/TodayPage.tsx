@@ -7,6 +7,7 @@ import { periodLabel, type BellSchedule, type SubjectConfig, type SubjectProgres
 import { FaviconImg } from './SidebarMenu';
 import { SecretaryCard } from './SecretaryCard';
 import type { SecretaryInput } from '../lib/secretary';
+import type { Goal, UserState } from '../hooks/useUserState';
 import { TodayCardsManager } from './TodayCardsManager';
 import { fillDate, isCardVisible, type TodayCard, type TodayCardInput } from '../hooks/useTodayCards';
 
@@ -25,54 +26,13 @@ const BLOCK_LABEL: Record<BlockId, string> = {
   inbox: 'あとで受信箱',
 };
 const DEFAULT_BLOCKS: BlockPref[] = (Object.keys(BLOCK_LABEL) as BlockId[]).map((id) => ({ id, hidden: false }));
-const BLOCKS_KEY = 'infodesk_today_blocks_v2';
-const GOALS_PREFIX = 'infodesk_today_goals_';
 const WEEKDAY_BY_JS: Record<number, Weekday> = { 1: '月', 2: '火', 3: '水', 4: '木', 5: '金' };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-function loadBlocks(): BlockPref[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(BLOCKS_KEY) || 'null');
-    if (Array.isArray(raw)) {
-      const seen = new Set<string>();
-      const out: BlockPref[] = [];
-      for (const x of raw) {
-        if (x && typeof x.id === 'string' && x.id in BLOCK_LABEL && !seen.has(x.id)) {
-          seen.add(x.id);
-          out.push({ id: x.id as BlockId, hidden: Boolean(x.hidden) });
-        }
-      }
-      for (const b of DEFAULT_BLOCKS) if (!seen.has(b.id)) out.push(b);
-      return out;
-    }
-  } catch {
-    /* ignore */
-  }
-  return DEFAULT_BLOCKS;
-}
-
-interface Goal {
-  text: string;
-  done: boolean;
-}
 const emptyGoals = (): Goal[] => [0, 1, 2].map(() => ({ text: '', done: false }));
-
-function loadGoals(day: string): Goal[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(GOALS_PREFIX + day) || 'null');
-    if (Array.isArray(raw)) {
-      const g = raw.slice(0, 3).map((x) => ({ text: String(x?.text ?? '').slice(0, 120), done: Boolean(x?.done) }));
-      while (g.length < 3) g.push({ text: '', done: false });
-      return g;
-    }
-  } catch {
-    /* ignore */
-  }
-  return emptyGoals();
-}
 
 /** 見出し: 小さく、淡く。箱は使わず、細い線とあき(余白)で区切る */
 const TONES = {
@@ -119,6 +79,8 @@ interface Props {
   progressRecords: SubjectProgressRecord[];
   cards: TodayCard[];
   workspaceLoaded: boolean;
+  userState: UserState;
+  onUpdateUserState: (patch: Partial<UserState>) => void;
   onSaveCard: (id: string | null, v: TodayCardInput) => void;
   onRemoveCard: (id: string) => void;
   onMoveCard: (id: string, dir: -1 | 1) => void;
@@ -127,32 +89,18 @@ interface Props {
   onOpenSubjectByName: (name: string) => void;
 }
 
-export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, subjects, unitPlans, progressRecords, cards, workspaceLoaded, onSaveCard, onRemoveCard, onMoveCard, onSetCardDone, onOpenCalendar, onOpenSubjectByName }: Props) {
+export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, subjects, unitPlans, progressRecords, cards, workspaceLoaded, userState, onUpdateUserState, onSaveCard, onRemoveCard, onMoveCard, onSetCardDone, onOpenCalendar, onOpenSubjectByName }: Props) {
   const now = new Date();
   const todayKey = ymd(now);
-  const [blocks, setBlocks] = useState<BlockPref[]>(loadBlocks);
-  const [goals, setGoals] = useState<Goal[]>(() => loadGoals(todayKey));
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(BLOCKS_KEY, JSON.stringify(blocks));
-    } catch {
-      /* ignore */
-    }
-  }, [blocks]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(GOALS_PREFIX + todayKey, JSON.stringify(goals));
-      // 古い日のゴールは残さない
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith(GOALS_PREFIX) && k !== GOALS_PREFIX + todayKey) localStorage.removeItem(k);
-      }
-    } catch {
-      /* ignore */
-    }
-  }, [goals, todayKey]);
+  // ゴール・非表示の項目は、クラウド（Firestore）に保存して端末間で共有する
+  const hidden = userState.hiddenBlocks;
+  const blocks: BlockPref[] = DEFAULT_BLOCKS.map((b) => ({ id: b.id, hidden: hidden.includes(b.id) }));
+  const goals: Goal[] = useMemo(() => {
+    const g = userState.goalsDate === todayKey ? userState.goals.slice(0, 3) : [];
+    while (g.length < 3) g.push({ text: '', done: false });
+    return g;
+  }, [userState.goalsDate, userState.goals, todayKey]);
+  const setGoals = (fn: (p: Goal[]) => Goal[]) => onUpdateUserState({ goalsDate: todayKey, goals: fn(goals) });
 
   const range = useMemo(() => {
     const s = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -217,7 +165,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
       return i < 0 ? p : p.map((g, j) => (j === i ? { text: text.slice(0, 120), done: false } : g));
     });
 
-  const toggleHidden = (id: BlockId) => setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, hidden: !b.hidden } : b)));
+  const toggleHidden = (id: BlockId) => onUpdateUserState({ hiddenBlocks: hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id] });
   const shown = (id: BlockId) => !blocks.find((b) => b.id === id)?.hidden;
 
   const dateNum = `${now.getMonth() + 1}月${now.getDate()}日`;

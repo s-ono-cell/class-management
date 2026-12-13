@@ -552,6 +552,23 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId) && isValidId(linkId);
       }
 
+      match /userState/{docId} {
+        function validState(data) {
+          return data.keys().hasAll(['ownerId', 'updatedAt'])
+            && data.keys().hasOnly(['ownerId', 'goalsDate', 'goals', 'templates', 'hiddenBlocks', 'updatedAt'])
+            && data.ownerId == userId
+            && data.updatedAt == request.time
+            && (!('goalsDate' in data) || (data.goalsDate is string && data.goalsDate.size() <= 10))
+            && (!('goals' in data) || (data.goals is list && data.goals.size() <= 3))
+            && (!('templates' in data) || (data.templates is list && data.templates.size() <= 30))
+            && (!('hiddenBlocks' in data) || (data.hiddenBlocks is list && data.hiddenBlocks.size() <= 10));
+        }
+        allow get: if isVerifiedOwner(userId) && docId == 'main';
+        allow create: if isVerifiedOwner(userId) && docId == 'main' && validState(incoming());
+        allow update: if isVerifiedOwner(userId) && docId == 'main' && validState(incoming()) && incoming().ownerId == existing().ownerId;
+        allow delete: if false;
+      }
+
       match /todayCards/{cardId} {
         function validCard(data) {
           return data.keys().hasOnly(['ownerId', 'title', 'links', 'weekdays', 'startDate', 'endDate', 'once', 'doneDate', 'order', 'createdAt', 'updatedAt'])

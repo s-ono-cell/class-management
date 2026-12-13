@@ -17,6 +17,7 @@ import type { AdminView } from './types/admin';
 import { useStaffCategories } from './hooks/useStaffCategories';
 import { useStaffDesk } from './hooks/useStaffDesk';
 import { StaffDesk } from './components/StaffDesk';
+import { useUserState } from './hooks/useUserState';
 import { ClassroomAnnouncePage } from './components/ClassroomAnnouncePage';
 import { CalendarPage } from './components/CalendarPage';
 import { TodayPage } from './components/TodayPage';
@@ -57,6 +58,7 @@ function AuthenticatedWorkspace() {
   const { items: inboxItems, addItem: addInboxItem, removeItem: removeInboxItem } = useInbox();
   const desk = useStaffDesk();
   const todayCards = useTodayCards();
+  const userState = useUserState();
   const [adminView, setAdminView] = useState<AdminView>('board');
   const { logs: studentLogs, saveLog, removeLog } = useStudentLogs();
   const { notes, recurring, saveNote, removeNote, saveRecurring, markRecurringAdded, removeRecurring } = useStaffExtras();
@@ -466,7 +468,7 @@ function AuthenticatedWorkspace() {
             )}
 
             {activeNav.type === 'calendar' && <CalendarPage isSettingsMode={isSettingsMode} />}
-            {activeNav.type === 'announce' && <ClassroomAnnouncePage />}
+            {activeNav.type === 'announce' && <ClassroomAnnouncePage templates={userState.state.templates} templatesLoaded={userState.loaded} onChangeTemplates={(t) => userState.update({ templates: t })} />}
             {activeNav.type === 'today' && (
               <TodayPage
                 isSettingsMode={isSettingsMode}
@@ -484,6 +486,8 @@ function AuthenticatedWorkspace() {
                 onMoveCard={todayCards.moveCard}
                 onSetCardDone={todayCards.setDone}
                 workspaceLoaded={workspaceLoaded}
+                userState={userState.state}
+                onUpdateUserState={userState.update}
                 onOpenCalendar={handleSelectCalendar}
                 onOpenSubjectByName={handleSelectSubjectByName}
               />
