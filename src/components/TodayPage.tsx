@@ -85,6 +85,8 @@ function H({ children, right }: { children: React.ReactNode; right?: React.React
   );
 }
 
+const BOX = 'rounded-md bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800 shadow-sm p-5';
+
 const Muted = ({ children }: { children: React.ReactNode }) => <p className="text-base text-slate-400 dark:text-slate-500">{children}</p>;
 
 interface TLItem {
@@ -248,7 +250,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
   const nextKey = timeline.find((x) => x.kind !== 'allday' && !x.past)?.key;
 
   const goalsPanel = (
-    <section>
+    <section className={BOX}>
       <H>今日のゴール</H>
       <ul className="space-y-2.5">
         {goals.map((g, i) => (
@@ -291,7 +293,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
   );
 
   const cardsPanel = (
-    <section>
+    <section className={BOX}>
       <H>定型作業</H>
       {visibleCards.length === 0 ? (
         <Muted>今日の定型作業はありません</Muted>
@@ -329,7 +331,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
   );
 
   const timelinePanel = (
-    <section>
+    <section className={BOX}>
       <H>今日の流れ</H>
       {!cal.connected && timeline.length === 0 ? (
         <button type="button" onClick={onOpenCalendar} className="text-base text-blue-700 dark:text-blue-300 hover:underline cursor-pointer">
@@ -373,7 +375,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
   );
 
   const tasksPanel = (
-    <section>
+    <section className={BOX}>
       <H>校務の期限</H>
       {dueTasks.length === 0 ? (
         <Muted>3日以内の期限はありません</Muted>
@@ -399,7 +401,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
   );
 
   const inboxPanel = (
-    <section>
+    <section className={BOX}>
       <H>{inboxItems.length > 0 ? `あとで受信箱（${inboxItems.length}）` : 'あとで受信箱'}</H>
       {inboxItems.length === 0 ? (
         <Muted>空です</Muted>
@@ -420,12 +422,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
   const bright = (x: React.ReactNode, id: BlockId) => (shown(id) ? <div key={id}>{x}</div> : null);
 
   return (
-    <div className="mx-auto max-w-6xl pt-3">
-      <header className="mb-5 flex items-end gap-4">
-        <h2 className="text-5xl font-black tracking-tight text-slate-900 dark:text-slate-50">{dateNum}</h2>
-        <span className="pb-1 text-2xl font-medium text-slate-500 dark:text-slate-400">{dow}</span>
-      </header>
-
+    <div className="max-w-[88rem] pt-1">
       {isSettingsMode && (
         <div className="mb-5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-2.5 text-xs">
           <p className="mb-1.5 font-medium text-slate-600 dark:text-slate-300">表示する項目（この端末に保存）</p>
@@ -446,18 +443,17 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         </div>
       )}
 
-      {shown('secretary') && (
-        <div className="border-b border-slate-300 dark:border-slate-700 pb-6">
-          <SecretaryCard input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />
-        </div>
-      )}
-
-      <div className="grid lg:grid-cols-2">
-        <div className="space-y-6 py-6 lg:pr-8 lg:border-r border-slate-300 dark:border-slate-700">
+      <div className="grid gap-5 lg:grid-cols-[9.5rem_minmax(0,1.3fr)_minmax(0,1fr)] items-start">
+        <header className="lg:pt-1">
+          <h2 className="text-4xl font-black tracking-tight leading-none text-slate-900 dark:text-slate-50">{dateNum}</h2>
+          <p className="mt-2 text-xl font-medium text-slate-500 dark:text-slate-400">{dow}</p>
+        </header>
+        <div className="space-y-5">
+          {shown('secretary') && <SecretaryCard input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />}
           {bright(goalsPanel, 'goals')}
           {bright(cardsPanel, 'cards')}
         </div>
-        <div className="space-y-6 py-6 lg:pl-8 border-t lg:border-t-0 border-slate-300 dark:border-slate-700">
+        <div className="space-y-5">
           {bright(timelinePanel, 'timeline')}
           {bright(tasksPanel, 'tasks')}
           {bright(inboxPanel, 'inbox')}
