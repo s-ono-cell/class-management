@@ -27,7 +27,7 @@ export const DEFAULT_SECRETARY_CONFIG: SecretaryConfig = {
 /** 以前の版が自動で保存していたモデル名。現在は初期値（Lite）に戻す */
 const AUTO_SAVED_MODELS = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
 const CFG_KEY = 'infodesk_secretary_cfg';
-const BRIEF_KEY = 'infodesk_secretary_brief';
+const BRIEF_KEY = 'infodesk_secretary_brief_v2';
 
 export function loadSecretaryConfig(): SecretaryConfig {
   try {
@@ -106,13 +106,29 @@ export interface SecretaryInput {
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const DONE = new Set(['単元完了', '完了']);
 
+const norm = (t: string) => t.normalize('NFKC').replace(/[\s　()（）・,、_-]/g, '').toLowerCase();
+
+/** 時間割の科目名（例: 「総合 中3B」「情報II 理系」）から、授業進捗の科目とクラスを探す */
+function resolveSubject(slotName: string, i: SecretaryInput): { sub: SecretaryInput['subjects'][number]; cls: string | null } | null {
+  const n = norm(slotName);
+  // 1) 名前が同じ → 2) 科目名で始まる（長い名前を優先）→ 3) 科目名を含む
+  const exact = i.subjects.find((s) => norm(s.name) === n);
+  const cands = i.subjects.filter((s) => norm(s.name) && (n.startsWith(norm(s.name)) || n.includes(norm(s.name)))).sort((a, b) => norm(b.name).length - norm(a.name).length);
+  const sub = exact ?? cands[0];
+  if (!sub) return null;
+  // クラス名が時間割の名前に含まれていれば、そのクラスだけを見る（長い名前を優先）
+  const cls = sub.classes.filter((c) => norm(c) && n.includes(norm(c))).sort((a, b) => norm(b).length - norm(a).length)[0] ?? null;
+  return { sub, cls };
+}
+
 /** 科目の「最近の記録」と「次の計画」を文章にする */
-function lessonLines(subjectName: string, i: SecretaryInput, cfg: SecretaryConfig): string[] {
-  const sub = i.subjects.find((s) => s.name === subjectName);
-  if (!sub) return [];
+function lessonLines(slotName: string, i: SecretaryInput, cfg: SecretaryConfig): string[] {
+  const hit = resolveSubject(slotName, i);
+  if (!hit) return [];
+  const { sub, cls: onlyCls } = hit;
   const out: string[] = [];
   const recs = i.progressRecords.filter((r) => r.subjectId === sub.id);
-  for (const cls of sub.classes.slice(0, 6)) {
+  for (const cls of (onlyCls ? [onlyCls] : sub.classes).slice(0, 6)) {
     const last = recs.filter((r) => r.className === cls).sort((a, b) => b.date.localeCompare(a.date))[0];
     if (!last) continue;
     let line = `  ${cls}: 前回 ${last.date.slice(5)} 第${last.lessonNo}回「${last.unit}」${last.status}`;
@@ -121,7 +137,7 @@ function lessonLines(subjectName: string, i: SecretaryInput, cfg: SecretaryConfi
     out.push(line);
   }
   const plans = i.unitPlans.filter((p) => p.subjectId === sub.id).sort((a, b) => a.order - b.order);
-  const lastAny = recs.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+  const lastAny = (onlyCls ? recs.filter((r) => r.className === onlyCls) : recs).slice().sort((a, b) => b.date.localeCompare(a.date))[0];
   if (plans.length > 0) {
     let idx = 0;
     if (lastAny) {
@@ -131,6 +147,7 @@ function lessonLines(subjectName: string, i: SecretaryInput, cfg: SecretaryConfi
     const next = plans[Math.min(idx, plans.length - 1)];
     out.push(`  次の計画: 第${next.lessonNo}回「${next.unit}」${next.description ? ` 内容: ${next.description.slice(0, 120)}` : ''}`);
   }
+  if (out.length === 0) out.push('  （授業進捗の記録は、まだありません）');
   return out;
 }
 
@@ -142,7 +159,8 @@ export function buildContext(i: SecretaryInput, cfg: SecretaryConfig): string {
   if (i.slots.length === 0) L.push('  なし');
   for (const s of i.slots) {
     const t = i.bell?.periods.find((p) => p.period === s.period);
-    const links = s.links.length ? ` リンク: ${s.links.map((l) => l.label).join('・')}` : '';
+    // リンク名は「朝」の枠だけ送る（授業のリンク名＝Classroom等は、授業内容ではない）
+    const links = s.period === 0 && s.links.length ? ` リンク: ${s.links.map((l) => l.label).join('・')}` : '';
     L.push(`${periodLabel(s.period)}${t ? ` ${t.start}-${t.end}` : ''} ${s.subject}${links}`);
     L.push(...lessonLines(s.subject, i, cfg));
   }
@@ -173,7 +191,9 @@ const SYSTEM = [
   'あなたは教員付きの事務的な秘書です。以下のデータだけを根拠に、今朝のブリーフを日本語で作ります。',
   '形式: 箇条書きや番号・見出しは付けず、短い文を改行で区切る。全体で最大5行。敬体だが簡潔に。挨拶・前置き・感想は不要。',
   '内容の優先順（該当するものだけ書く。データにない項目は、「なし」とも書かず、触れない）:',
-  '朝の枠があれば、そのリンク名から朝のやること / 今日の授業の流れと、各授業の前回の状況・次の計画 / 山場（予定の時刻・期限が近い校務）。ゴールの入力状況や提案には触れない。',
+  '時間割に「朝」の枠がある場合だけ、そのリンク名から朝のやることを書く（「朝」の枠がなければ朝には触れない）。',
+  '授業は、時限ごとに、データにある「前回」の進み具合・「次回のねらい」・「次の計画」をもとに、今日やることを具体的に書く（例: 3限 総合中3B: 前回は○○まで。今日は△△）。授業の「リンク」（Classroom等）は書かない。進捗の記録がない授業は、時限と科目名だけを短く並べる。',
+  '最後に、山場（予定の時刻・期限が近い校務）。ゴールの入力状況や提案には触れない。',
   '授業も予定もない日は、1〜2行で終える。',
   'データにない事実は書かない。生徒・保護者の個人情報を推測しない。',
 ].join('\n');

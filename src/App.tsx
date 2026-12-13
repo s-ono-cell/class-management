@@ -102,6 +102,7 @@ function AuthenticatedWorkspace() {
     timetable,
     bellSchedules,
     activeScheduleId,
+    workspaceLoaded,
     dayNotes,
     setDayNote,
     todos,
@@ -481,6 +482,7 @@ function AuthenticatedWorkspace() {
                 onRemoveCard={todayCards.removeCard}
                 onMoveCard={todayCards.moveCard}
                 onSetCardDone={todayCards.setDone}
+                workspaceLoaded={workspaceLoaded}
                 onOpenCalendar={handleSelectCalendar}
                 onOpenSubjectByName={handleSelectSubjectByName}
               />

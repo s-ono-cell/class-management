@@ -118,6 +118,7 @@ interface Props {
   unitPlans: UnitPlanItem[];
   progressRecords: SubjectProgressRecord[];
   cards: TodayCard[];
+  workspaceLoaded: boolean;
   onSaveCard: (id: string | null, v: TodayCardInput) => void;
   onRemoveCard: (id: string) => void;
   onMoveCard: (id: string, dir: -1 | 1) => void;
@@ -126,7 +127,7 @@ interface Props {
   onOpenSubjectByName: (name: string) => void;
 }
 
-export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, subjects, unitPlans, progressRecords, cards, onSaveCard, onRemoveCard, onMoveCard, onSetCardDone, onOpenCalendar, onOpenSubjectByName }: Props) {
+export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, subjects, unitPlans, progressRecords, cards, workspaceLoaded, onSaveCard, onRemoveCard, onMoveCard, onSetCardDone, onOpenCalendar, onOpenSubjectByName }: Props) {
   const now = new Date();
   const todayKey = ymd(now);
   const [blocks, setBlocks] = useState<BlockPref[]>(loadBlocks);
@@ -456,7 +457,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         </header>
         {shown('secretary') && (
           <div className="lg:col-start-2 lg:col-span-2 lg:row-start-1">
-            <SecretaryCard input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />
+            <SecretaryCard input={secretaryInput} ready={!cal.loading && workspaceLoaded} isSettingsMode={isSettingsMode} />
           </div>
         )}
         {shown('goals') && <div className="lg:col-start-2 lg:row-start-2 [&>section]:h-full">{goalsPanel}</div>}

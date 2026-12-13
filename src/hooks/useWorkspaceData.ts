@@ -103,6 +103,9 @@ export function useWorkspaceData() {
   );
   const [activeScheduleId, setActiveScheduleId] = useState<string>('sched-normal');
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  // 時間割・科目・進捗・単元計画の最初の読み込みが済んだか（秘書が、読み込み前の空データで要約しないため）
+  const [loadedParts, setLoadedParts] = useState<Record<string, boolean>>({});
+  const markLoaded = (k: string) => setLoadedParts((p) => (p[k] ? p : { ...p, [k]: true }));
   const [seeded, setSeeded] = useState<boolean>(true);
   const [dayNotes, setDayNotes] = useState<Record<string, string>>({});
   const [todos, setTodos] = useState<OrderedTodoItem[]>([]);
@@ -165,6 +168,7 @@ export function useWorkspaceData() {
     if (!authReady || !uid) {
       setQuickLinks([]);
       setTimetable([]);
+      setLoadedParts({});
       setBellSchedules(DEFAULT_BELL_SCHEDULES.map((s, idx) => ({ ...s, order: idx })));
       setActiveScheduleId('sched-normal');
       setPreferencesLoaded(false);
@@ -246,6 +250,7 @@ export function useWorkspaceData() {
             });
           });
           setTimetable(list);
+          markLoaded('timetable');
         },
         (err) => handleFirestoreError(err, OperationType.LIST, slotsPath)
       )
@@ -327,6 +332,7 @@ export function useWorkspaceData() {
             })
             .sort((a, b) => a.order - b.order);
           setSubjects(list);
+          markLoaded('subjects');
         },
         (err) => handleFirestoreError(err, OperationType.LIST, subjPath)
       )
@@ -355,6 +361,7 @@ export function useWorkspaceData() {
             })
             .sort((a, b) => b.createdAt - a.createdAt);
           setProgressRecords(list);
+          markLoaded('progress');
         },
         (err) => handleFirestoreError(err, OperationType.LIST, progPath)
       )
@@ -381,6 +388,7 @@ export function useWorkspaceData() {
             })
             .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
           setUnitPlans(list);
+          markLoaded('plans');
 
           // 初回のみ: ブラウザ内（localStorage）に残っている旧データを Firestore へ移行
           const flagKey = `infodesk_unit_plans_migrated_${uid}`;
@@ -1432,6 +1440,7 @@ export function useWorkspaceData() {
     progressRecords,
     unitPlans,
     needsInitialDataPrompt: preferencesLoaded && !seeded,
+    workspaceLoaded: Boolean(loadedParts.timetable && loadedParts.subjects && loadedParts.progress && loadedParts.plans),
     hasLocalBackupData,
     isMigratingOrSeeding,
     importLocalDataToFirestore,
