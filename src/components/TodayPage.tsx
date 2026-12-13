@@ -443,21 +443,25 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[9.5rem_minmax(0,1.3fr)_minmax(0,1fr)] items-start">
-        <header className="lg:pt-1">
+      <div className="grid gap-5 lg:grid-cols-[9.5rem_minmax(0,1.3fr)_minmax(0,1fr)] lg:items-stretch">
+        <header className="lg:row-start-1 lg:pt-1">
           <h2 className="text-4xl font-black tracking-tight leading-none text-slate-900 dark:text-slate-50">{dateNum}</h2>
           <p className="mt-2 text-xl font-medium text-slate-500 dark:text-slate-400">{dow}</p>
         </header>
-        <div className="space-y-5">
-          {shown('secretary') && <SecretaryCard input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />}
-          {bright(goalsPanel, 'goals')}
-          {bright(cardsPanel, 'cards')}
-        </div>
-        <div className="space-y-5">
-          {bright(timelinePanel, 'timeline')}
-          {bright(tasksPanel, 'tasks')}
-          {bright(inboxPanel, 'inbox')}
-        </div>
+        {shown('secretary') && (
+          <div className="lg:col-start-2 lg:row-start-1">
+            <SecretaryCard input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />
+          </div>
+        )}
+        {shown('goals') && <div className="lg:col-start-2 lg:row-start-2 [&>section]:h-full">{goalsPanel}</div>}
+        {shown('timeline') && <div className="lg:col-start-3 lg:row-start-2 [&>section]:h-full">{timelinePanel}</div>}
+        {shown('cards') && <div className="lg:col-start-2 lg:row-start-3">{cardsPanel}</div>}
+        {(shown('tasks') || shown('inbox')) && (
+          <div className="lg:col-start-3 lg:row-start-3 space-y-5">
+            {shown('tasks') && tasksPanel}
+            {shown('inbox') && inboxPanel}
+          </div>
+        )}
       </div>
     </div>
   );
