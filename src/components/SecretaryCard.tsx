@@ -21,7 +21,7 @@ const friendlyError = (e: unknown): string => {
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return '無料枠の上限に達しました。しばらくしてから「更新」してください。';
   if (/404|NOT_FOUND|is not found|not supported for generateContent/i.test(m))
     return `モデル名が使えません（${m.replace(/\s+/g, ' ').slice(0, 120)}）。設定でモデル名を変えてください。`;
-  return `生成できませんでした: ${m.replace(/\s+/g, ' ').slice(0, 160)}`;
+  return `生成できませんでした: ${m.replace(/\s+/g, ' ').slice(0, 600)}`;
 };
 
 interface Props {
