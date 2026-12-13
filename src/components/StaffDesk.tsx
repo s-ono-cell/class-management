@@ -57,12 +57,20 @@ function TodoText({ text, done, onCommit }: { text: string; done: boolean; onCom
   );
 }
 
+const EMOJI_HEAD = /^\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*/u;
+/** 「文字」アイコンのとき、ラベル先頭の絵文字はアイコン側に出す（本文から除く） */
+const leadingEmoji = (l: StaffLink): string => (l.icon === '' ? (l.label.trim().match(EMOJI_HEAD)?.[0] ?? '') : '');
+const shownLabel = (l: StaffLink): string => {
+  const e = leadingEmoji(l);
+  return e ? l.label.trim().slice(e.length).trim() || l.label : l.label;
+};
+
 function LinkIcon({ link }: { link: StaffLink }) {
   if (link.icon === FAVICON_ICON) return <FaviconImg url={link.url} className="w-3.5 h-3.5 shrink-0" />;
   const opt = getMenuIconOption(link.icon);
   if (opt) return <opt.Icon className={`w-3.5 h-3.5 shrink-0 ${opt.colorClass}`} />;
   // 「文字」: ラベルの先頭の1文字（絵文字も可。例:「🔥Firebase」）
-  const first = Array.from(link.label.trim())[0] ?? '';
+  const first = leadingEmoji(link) || (Array.from(link.label.trim())[0] ?? '');
   return (
     <span className="w-3.5 shrink-0 text-center text-[11px] leading-none font-semibold text-slate-500" aria-hidden>
       {first}
@@ -370,7 +378,7 @@ export const StaffDesk = React.memo(function StaffDesk({
                         className="min-w-0 flex-1 inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 py-0.5"
                       >
                         <LinkIcon link={l} />
-                        <span className="truncate">{l.label}</span>
+                        <span className="truncate">{shownLabel(l)}</span>
                         {isSettingsMode && <Pencil className="w-3 h-3 shrink-0 text-slate-400" />}
                       </a>
                       {isSettingsMode && (
