@@ -343,12 +343,12 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                 {todaysEvents.map((e) => (
                   <li
                     key={e.id}
-                    className={`flex items-center gap-3 rounded-lg pl-3 pr-2 py-1.5 border-l-4 ${
+                    className={`flex items-center gap-3 rounded-lg pl-0 pr-2 py-1 border-l-4 ${
                       e.id === nextEventId ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500' : 'border-transparent'
                     }`}
                     style={e.id === nextEventId ? undefined : { borderLeftColor: e.color }}
                   >
-                    <span className="w-28 shrink-0">
+                    <span className="w-24 shrink-0 pl-2">
                       {e.allDay ? (
                         <span className="inline-block rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300">終日</span>
                       ) : (
@@ -420,7 +420,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                   return (
                     <li key={t.id} className="flex items-center gap-3">
                       <span
-                        className={`w-20 shrink-0 text-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
+                        className={`w-[6.25rem] shrink-0 text-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
                           over
                             ? 'bg-red-600 text-white'
                             : today
