@@ -5,8 +5,10 @@ import type { InboxItem } from '../hooks/useInbox';
 import type { StaffTask } from '../types/admin';
 import type { BellSchedule, TimetableSlot, Weekday } from '../types/workspace';
 import { FaviconImg } from './SidebarMenu';
+import { TodayCardsManager } from './TodayCardsManager';
+import { fillDate, isCardVisible, type TodayCard, type TodayCardInput } from '../hooks/useTodayCards';
 
-type BlockId = 'goals' | 'schedule' | 'lessons' | 'tasks' | 'inbox';
+type BlockId = 'goals' | 'cards' | 'schedule' | 'lessons' | 'tasks' | 'inbox';
 interface BlockPref {
   id: BlockId;
   hidden: boolean;
@@ -14,12 +16,13 @@ interface BlockPref {
 
 const BLOCK_LABEL: Record<BlockId, string> = {
   goals: '今日のゴール',
+  cards: '定型カード（やること＋直リンク）',
   schedule: '一日の予定',
   lessons: '今日の授業',
   tasks: '校務（期限が近いもの）',
   inbox: 'あとで受信箱',
 };
-const DEFAULT_BLOCKS: BlockPref[] = (['goals', 'schedule', 'lessons', 'tasks', 'inbox'] as BlockId[]).map((id) => ({ id, hidden: false }));
+const DEFAULT_BLOCKS: BlockPref[] = (['goals', 'cards', 'schedule', 'lessons', 'tasks', 'inbox'] as BlockId[]).map((id) => ({ id, hidden: false }));
 const BLOCKS_KEY = 'infodesk_today_blocks';
 const GOALS_PREFIX = 'infodesk_today_goals_';
 const WEEKDAY_BY_JS: Record<number, Weekday> = { 1: '月', 2: '火', 3: '水', 4: '木', 5: '金' };
@@ -40,7 +43,12 @@ function loadBlocks(): BlockPref[] {
           out.push({ id: x.id as BlockId, hidden: Boolean(x.hidden) });
         }
       }
-      for (const b of DEFAULT_BLOCKS) if (!seen.has(b.id)) out.push(b);
+      for (const b of DEFAULT_BLOCKS) {
+        if (seen.has(b.id)) continue;
+        const gi = out.findIndex((x) => x.id === 'goals');
+        if (b.id === 'cards' && gi >= 0) out.splice(gi + 1, 0, b);
+        else out.push(b);
+      }
       return out;
     }
   } catch {
@@ -88,11 +96,16 @@ interface Props {
   activeScheduleId: string;
   staffTasks: StaffTask[];
   inboxItems: InboxItem[];
+  cards: TodayCard[];
+  onSaveCard: (id: string | null, v: TodayCardInput) => void;
+  onRemoveCard: (id: string) => void;
+  onMoveCard: (id: string, dir: -1 | 1) => void;
+  onSetCardDone: (id: string, done: boolean) => void;
   onOpenCalendar: () => void;
   onOpenSubjectByName: (name: string) => void;
 }
 
-export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, onOpenCalendar, onOpenSubjectByName }: Props) {
+export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, cards, onSaveCard, onRemoveCard, onMoveCard, onSetCardDone, onOpenCalendar, onOpenSubjectByName }: Props) {
   const now = new Date();
   const todayKey = ymd(now);
   const [blocks, setBlocks] = useState<BlockPref[]>(loadBlocks);
@@ -148,6 +161,8 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [staffTasks, todayKey]);
 
+  const visibleCards = useMemo(() => cards.filter((c) => isCardVisible(c, now)), [cards, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const move = (idx: number, dir: -1 | 1) =>
     setBlocks((prev) => {
       const j = idx + dir;
@@ -192,6 +207,52 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                 </li>
               ))}
             </ul>
+          </Card>
+        );
+      case 'cards':
+        return (
+          <Card key={id} icon={<ListChecks className="w-3.5 h-3.5 text-emerald-600" />} title={`今日の定型作業（${visibleCards.length}件）`} accent="border-t-emerald-400">
+            {visibleCards.length === 0 ? (
+              <p className="text-xs text-slate-500">今日の定型作業はありません（または、すべて完了しました）。</p>
+            ) : (
+              <ul className="space-y-2">
+                {visibleCards.map((c) => (
+                  <li key={c.id} className="flex items-start gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{c.title}</div>
+                      {c.links.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {c.links.map((l, i) => {
+                            const href = fillDate(l.url, now);
+                            return (
+                              <a
+                                key={i}
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              >
+                                <FaviconImg url={href} className="w-3.5 h-3.5" />
+                                {l.label}
+                                <ExternalLink className="w-3 h-3 opacity-50" />
+                              </a>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSetCardDone(c.id, true)}
+                      className="shrink-0 inline-flex items-center gap-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-2.5 py-1 cursor-pointer"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      完了
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         );
       case 'schedule':
@@ -330,6 +391,8 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
           </ul>
         </div>
       )}
+
+      {isSettingsMode && <TodayCardsManager cards={cards} onSave={onSaveCard} onRemove={onRemoveCard} onMove={onMoveCard} onReopen={(id) => onSetCardDone(id, false)} />}
 
       {blocks.filter((b) => !b.hidden).map((b) => render(b.id))}
     </div>

@@ -110,6 +110,23 @@ export function seedDemoStore(put: (path: string, data: Record<string, unknown>)
     });
   });
 
+  // 今日の定型カード（URLはダミー）
+  const card = (id: string, title: string, links: { label: string; url: string }[], weekdays: number[], startDate: string, endDate: string, once: boolean, order: number) =>
+    put(`users/${UID}/todayCards/${id}`, {
+      ownerId: UID, title, links, weekdays, startDate, endDate, once, doneDate: '', order, createdAt: now, updatedAt: now,
+    });
+  const d0 = new Date();
+  const isoOff = (off: number) => {
+    const x = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + off);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  };
+  card('demo-card-1', '出席簿の確認（朝のうちに）', [
+    { label: '2年A組 出席簿', url: 'https://example.com/attendance/a?date={date8}' },
+    { label: '2年B組 出席簿', url: 'https://example.com/attendance/b?date={date8}' },
+    { label: '欠席連絡（2学年）', url: 'https://example.com/contact?date={date}&grade=2' },
+  ], [1, 2, 3, 4, 5], '', '', false, 1);
+  card('demo-card-2', '成績入力（期間中）', [{ label: '成績入力画面', url: 'https://example.com/grades' }], [], isoOff(-3), isoOff(14), true, 2);
+
   // 校務やること・ファイルリンク
   ['無線APのファームウェア更新計画', '生徒用Chromebookの貸出台帳を更新', '新入生アカウントの発行リスト作成'].forEach((text, i) => {
     put(`users/${UID}/staffTodos/demo-stodo-${i + 1}`, { ownerId: UID, text, done: i === 2, createdAt: Timestamp.fromMillis(Date.now() - (3 - i) * 1000), updatedAt: now });

@@ -541,6 +541,38 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId) && isValidId(linkId);
       }
 
+      match /todayCards/{cardId} {
+        function validCard(data) {
+          return data.keys().hasOnly(['ownerId', 'title', 'links', 'weekdays', 'startDate', 'endDate', 'once', 'doneDate', 'order', 'createdAt', 'updatedAt'])
+            && data.keys().hasAll(['ownerId', 'title', 'links', 'weekdays', 'startDate', 'endDate', 'once', 'doneDate', 'order', 'createdAt', 'updatedAt'])
+            && data.ownerId == userId
+            && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+            && data.links is list && data.links.size() <= 12
+            && data.weekdays is list && data.weekdays.size() <= 7
+            && data.startDate is string && data.startDate.size() <= 10
+            && data.endDate is string && data.endDate.size() <= 10
+            && data.doneDate is string && data.doneDate.size() <= 10
+            && data.once is bool
+            && data.order is number
+            && data.createdAt is timestamp
+            && data.updatedAt is timestamp;
+        }
+        allow get: if isVerifiedOwner(userId) && isValidId(cardId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(cardId)
+          && validCard(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(cardId)
+          && validCard(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerifiedOwner(userId) && isValidId(cardId);
+      }
+
       match /inboxItems/{itemId} {
         allow get: if isVerifiedOwner(userId) && isValidId(itemId);
         allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
