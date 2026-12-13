@@ -20,6 +20,8 @@ interface HeaderProps {
   activeScheduleId: string;
   workMode: 'class' | 'admin';
   onChangeWorkMode: (mode: 'class' | 'admin') => void;
+  isTodayActive: boolean;
+  onSelectToday: () => void;
   staffTasks: StaffTask[];
 }
 
@@ -69,6 +71,8 @@ export const Header = React.memo(function Header({
   activeScheduleId,
   workMode,
   onChangeWorkMode,
+  isTodayActive,
+  onSelectToday,
   staffTasks,
 }: HeaderProps) {
   return (
@@ -93,15 +97,26 @@ export const Header = React.memo(function Header({
                 key={id}
                 type="button"
                 role="tab"
-                aria-selected={workMode === id}
+                aria-selected={workMode === id && !isTodayActive}
                 onClick={() => onChangeWorkMode(id)}
                 className={`px-2.5 py-1 rounded whitespace-nowrap cursor-pointer ${
-                  workMode === id ? (id === 'admin' ? 'bg-[#EA4335] text-white' : 'bg-[#1A73E8] text-white') : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                  workMode === id && !isTodayActive ? (id === 'admin' ? 'bg-[#EA4335] text-white' : 'bg-[#1A73E8] text-white') : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
                 }`}
               >
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isTodayActive}
+              onClick={onSelectToday}
+              className={`px-2.5 py-1 rounded whitespace-nowrap cursor-pointer ${
+                isTodayActive ? 'bg-[#188038] text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+              }`}
+            >
+              今日
+            </button>
           </div>
           <div className="hidden 2xl:block">
             <LiveClock />
