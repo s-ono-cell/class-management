@@ -18,9 +18,9 @@ const friendlyError = (e: unknown): string => {
   const m = e instanceof Error ? e.message : String(e);
   if (/403|permission|not enabled|has not been used|API.*disabled|SERVICE_DISABLED|PERMISSION_DENIED/i.test(m))
     return '準備中です。Firebaseコンソールの「AI Logic」で Gemini Developer API を有効にしてください。';
+  if (/NOT_FOUND 試したモデル/.test(m))
+    return `使えるモデルがありませんでした（${m.replace('NOT_FOUND ', '')}）。しばらくしてから「更新」するか、設定でモデル名を変えてください。`;
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return '無料枠の上限に達しました。しばらくしてから「更新」してください。';
-  if (/404|NOT_FOUND|is not found|not supported for generateContent/i.test(m))
-    return `試したモデルがすべて使えません（${m.replace(/\s+/g, ' ').slice(0, 500)}）。設定でモデル名を変えてください。`;
   return `生成できませんでした: ${m.replace(/\s+/g, ' ').slice(0, 600)}`;
 };
 
