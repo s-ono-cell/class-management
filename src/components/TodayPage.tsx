@@ -455,7 +455,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
           <p className="mt-2 text-xl font-medium text-slate-500 dark:text-slate-400">{dow}</p>
         </header>
         {shown('secretary') && (
-          <div className="lg:col-start-2 lg:row-start-1">
+          <div className="lg:col-start-2 lg:col-span-2 lg:row-start-1">
             <SecretaryCard input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />
           </div>
         )}
