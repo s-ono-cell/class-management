@@ -241,7 +241,7 @@ export async function generateBrief(
 export function localBrief(i: SecretaryInput): string {
   const L: string[] = [];
   const morning = i.slots.find((s) => s.period === 0);
-  if (morning) L.push(`0限（朝）: ${morning.subject}${morning.links.length ? `（${morning.links.map((l) => l.label).join('・')}）` : ''}`);
+  if (morning) L.push(`朝: ${morning.subject}${morning.links.length ? `（${morning.links.map((l) => l.label).join('・')}）` : ''}`);
   const lessons = i.slots.filter((s) => s.period !== 0);
   L.push(lessons.length ? `授業: ${lessons.length}コマ（${lessons.map((s) => `${periodLabel(s.period)} ${s.subject}`).join('、')}）` : '授業: なし');
   const timed = i.events.filter((e) => !e.allDay);
