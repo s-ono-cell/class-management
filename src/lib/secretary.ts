@@ -1,0 +1,199 @@
+/**
+ * 「今日」の秘書。アプリ内のデータから短い要約テキストを作る。
+ * 外部（Gemini）へ送るのは、科目名・クラス名・単元名・時刻・リンクの表示名など、個人情報を含まない項目に限る。
+ * URL・生徒に関する記録・メモ欄は、既定では送らない。
+ */
+import { firebaseApp } from './firebase';
+import { periodLabel, type BellSchedule, type SubjectConfig, type SubjectProgressRecord, type TimetableSlot, type UnitPlanItem } from '../types/workspace';
+import type { StaffTask } from '../types/admin';
+
+export interface SecretaryConfig {
+  enabled: boolean;
+  /** カレンダー予定のタイトルも送る（既定: 件数と時刻のみ） */
+  sendEventTitles: boolean;
+  /** 校務タスクのタイトルも送る（既定: 件数と期限のみ） */
+  sendTaskTitles: boolean;
+  /** 授業進捗のメモ欄も送る（既定: 送らない） */
+  sendProgressNotes: boolean;
+  model: string;
+}
+export const DEFAULT_SECRETARY_CONFIG: SecretaryConfig = {
+  enabled: true,
+  sendEventTitles: false,
+  sendTaskTitles: false,
+  sendProgressNotes: false,
+  model: 'gemini-3.6-flash',
+};
+const CFG_KEY = 'infodesk_secretary_cfg';
+const BRIEF_KEY = 'infodesk_secretary_brief';
+
+export function loadSecretaryConfig(): SecretaryConfig {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      return {
+        enabled: raw.enabled !== false,
+        sendEventTitles: Boolean(raw.sendEventTitles),
+        sendTaskTitles: Boolean(raw.sendTaskTitles),
+        sendProgressNotes: Boolean(raw.sendProgressNotes),
+        model: typeof raw.model === 'string' && raw.model.trim() ? raw.model.trim().slice(0, 60) : DEFAULT_SECRETARY_CONFIG.model,
+      };
+    }
+  } catch {
+    /* ignore */
+  }
+  return DEFAULT_SECRETARY_CONFIG;
+}
+export const saveSecretaryConfig = (c: SecretaryConfig) => {
+  try {
+    localStorage.setItem(CFG_KEY, JSON.stringify(c));
+  } catch {
+    /* ignore */
+  }
+};
+
+export interface CachedBrief {
+  date: string;
+  text: string;
+  at: number;
+}
+export function loadBrief(date: string): CachedBrief | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BRIEF_KEY) || 'null');
+    if (raw && raw.date === date && typeof raw.text === 'string') return raw as CachedBrief;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+export const saveBrief = (b: CachedBrief) => {
+  try {
+    localStorage.setItem(BRIEF_KEY, JSON.stringify(b));
+  } catch {
+    /* ignore */
+  }
+};
+export const clearBrief = () => {
+  try {
+    localStorage.removeItem(BRIEF_KEY);
+  } catch {
+    /* ignore */
+  }
+};
+
+export interface SecretaryInput {
+  now: Date;
+  slots: TimetableSlot[]; // 今日の分
+  bell?: BellSchedule;
+  subjects: SubjectConfig[];
+  unitPlans: UnitPlanItem[];
+  progressRecords: SubjectProgressRecord[];
+  cards: { title: string; linkLabels: string[] }[]; // 今日表示中の定型カード
+  events: { allDay: boolean; start: Date; end: Date; title: string }[];
+  tasks: StaffTask[]; // 期限3日以内
+  todayKey: string;
+  goals: string[]; // 入力済みのゴール
+  inboxCount: number;
+}
+
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const DONE = new Set(['単元完了', '完了']);
+
+/** 科目の「最近の記録」と「次の計画」を文章にする */
+function lessonLines(subjectName: string, i: SecretaryInput, cfg: SecretaryConfig): string[] {
+  const sub = i.subjects.find((s) => s.name === subjectName);
+  if (!sub) return [];
+  const out: string[] = [];
+  const recs = i.progressRecords.filter((r) => r.subjectId === sub.id);
+  for (const cls of sub.classes.slice(0, 6)) {
+    const last = recs.filter((r) => r.className === cls).sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (!last) continue;
+    let line = `  ${cls}: 前回 ${last.date.slice(5)} 第${last.lessonNo}回「${last.unit}」${last.status}`;
+    if (cfg.sendProgressNotes && last.note) line += `（メモ: ${last.note.slice(0, 80)}）`;
+    out.push(line);
+  }
+  const plans = i.unitPlans.filter((p) => p.subjectId === sub.id).sort((a, b) => a.order - b.order);
+  const lastAny = recs.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (plans.length > 0) {
+    let idx = 0;
+    if (lastAny) {
+      const at = plans.findIndex((p) => p.unit === lastAny.unit);
+      idx = at < 0 ? 0 : DONE.has(lastAny.status) ? at + 1 : at;
+    }
+    const next = plans[Math.min(idx, plans.length - 1)];
+    out.push(`  次の計画: 第${next.lessonNo}回「${next.unit}」${next.description ? ` 内容: ${next.description.slice(0, 120)}` : ''}`);
+  }
+  return out;
+}
+
+export function buildContext(i: SecretaryInput, cfg: SecretaryConfig): string {
+  const L: string[] = [];
+  L.push(`日付: ${i.now.getMonth() + 1}月${i.now.getDate()}日（${'日月火水木金土'[i.now.getDay()]}）`);
+
+  L.push('【今日の時間割】');
+  if (i.slots.length === 0) L.push('  なし');
+  for (const s of i.slots) {
+    const t = i.bell?.periods.find((p) => p.period === s.period);
+    const links = s.links.length ? ` リンク: ${s.links.map((l) => l.label).join('・')}` : '';
+    L.push(`${periodLabel(s.period)}${t ? ` ${t.start}-${t.end}` : ''} ${s.subject}${links}`);
+    L.push(...lessonLines(s.subject, i, cfg));
+  }
+
+  L.push('【今日の定型作業（未完了）】');
+  if (i.cards.length === 0) L.push('  なし');
+  for (const c of i.cards) L.push(`  ${c.title}${c.linkLabels.length ? `（リンク: ${c.linkLabels.join('・')}）` : ''}`);
+
+  L.push('【予定】');
+  if (i.events.length === 0) L.push('  なし/未取得');
+  for (const e of i.events.slice(0, 12)) {
+    const when = e.allDay ? '終日' : `${hhmm(e.start)}-${hhmm(e.end)}`;
+    L.push(`  ${when}${cfg.sendEventTitles ? ` ${e.title.slice(0, 40)}` : ''}`);
+  }
+
+  L.push('【校務（期限3日以内）】');
+  if (i.tasks.length === 0) L.push('  なし');
+  for (const t of i.tasks.slice(0, 10)) {
+    const rel = t.dueDate < i.todayKey ? '期限切れ' : t.dueDate === i.todayKey ? '今日' : t.dueDate.slice(5);
+    L.push(`  期限 ${rel}${cfg.sendTaskTitles ? ` ${t.title.slice(0, 40)}` : ''}`);
+  }
+
+  L.push(`【今日のゴール】 ${i.goals.length ? i.goals.join(' / ') : '未入力'}`);
+  L.push(`【あとで受信箱】 ${i.inboxCount}件`);
+  return L.join('\n');
+}
+
+const SYSTEM = [
+  'あなたは教員付きの事務的な秘書です。以下のデータだけを根拠に、今朝のブリーフを日本語で作ります。',
+  '制約: 全体で5行以内。敬体だが簡潔に、挨拶・前置き・感想は不要。',
+  '順序: (1)朝の枠があれば、そのリンク名から朝のやることを1行 (2)今日の授業の流れと、各授業の前回の状況・次の計画 (3)山場（予定・期限）(4)ゴールが未入力なら、最優先の1つを提案。',
+  'データにない事実は書かない。生徒・保護者の個人情報を推測しない。',
+].join('\n');
+
+export async function generateBrief(input: SecretaryInput, cfg: SecretaryConfig): Promise<string> {
+  const { getAI, getGenerativeModel, GoogleAIBackend } = await import('firebase/ai');
+  const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
+  const model = getGenerativeModel(ai, {
+    model: cfg.model,
+    systemInstruction: SYSTEM,
+    generationConfig: { maxOutputTokens: 400, temperature: 0.3 },
+  });
+  const res = await model.generateContent(buildContext(input, cfg));
+  const text = res.response.text().trim();
+  if (!text) throw new Error('empty');
+  return text;
+}
+
+/** AIを使えない/準備中のときの、決まった形の要約 */
+export function localBrief(i: SecretaryInput): string {
+  const L: string[] = [];
+  const morning = i.slots.find((s) => s.period === 0);
+  if (morning) L.push(`朝: ${morning.subject}${morning.links.length ? `（${morning.links.map((l) => l.label).join('・')}）` : ''}`);
+  const lessons = i.slots.filter((s) => s.period !== 0);
+  L.push(lessons.length ? `授業: ${lessons.length}コマ（${lessons.map((s) => `${periodLabel(s.period)} ${s.subject}`).join('、')}）` : '授業: なし');
+  const timed = i.events.filter((e) => !e.allDay);
+  if (timed.length) L.push(`予定: ${timed.length}件（最初は${hhmm(timed[0].start)}）`);
+  if (i.tasks.length) L.push(`校務: 期限3日以内が${i.tasks.length}件`);
+  if (i.cards.length) L.push(`定型作業: ${i.cards.length}件が未完了`);
+  if (i.goals.length === 0) L.push('ゴール: 未入力です。最優先の1つを決めましょう。');
+  return L.join('\n');
+}

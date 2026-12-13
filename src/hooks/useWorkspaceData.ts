@@ -482,7 +482,7 @@ export function useWorkspaceData() {
           batch.set(doc(db, 'users', uid, 'timetableSlots', id), {
             ownerId: uid,
             day: sanitizeWeekday(slot.day),
-            period: Math.max(1, Math.min(8, Math.round(slot.period) || 1)),
+            period: Math.max(0, Math.min(8, Math.round(slot.period) || 0)),
             subject,
             links: sanitizeTimetableLinks(slot.links),
             createdAt: serverTimestamp(),
@@ -772,7 +772,7 @@ export function useWorkspaceData() {
       void setDoc(doc(db, 'users', uid, 'timetableSlots', id), {
         ownerId: uid,
         day: sanitizeWeekday(day),
-        period: Math.max(1, Math.min(8, Math.round(period) || 1)),
+        period: Math.max(0, Math.min(8, Math.round(period) || 0)),
         subject: cleanSubject,
         links: [],
         createdAt: serverTimestamp(),
@@ -936,18 +936,20 @@ export function useWorkspaceData() {
   );
 
   const addBellSchedulePeriod = useCallback(
-    (scheduleId: string) => {
+    (scheduleId: string, asMorning?: boolean) => {
       if (!uid) return;
       const target = bellSchedules.find((s) => s.id === scheduleId);
       if (!target || target.periods.length >= LIMITS.SCHEDULE_PERIODS_MAX) return;
-      const nextPeriod =
-        target.periods.length > 0
+      if (asMorning && target.periods.some((p) => p.period === 0)) return;
+      const nextPeriod = asMorning
+        ? 0
+        : target.periods.length > 0
           ? Math.max(...target.periods.map((p) => p.period)) + 1
           : 1;
       if (nextPeriod > LIMITS.SCHEDULE_PERIODS_MAX) return;
       const nextPeriods = sanitizePeriods([
         ...target.periods,
-        { period: nextPeriod, start: '15:40', end: '16:30' },
+        asMorning ? { period: 0, start: '08:30', end: '08:45' } : { period: nextPeriod, start: '15:40', end: '16:30' },
       ]);
       const path = `users/${uid}/bellSchedules/${scheduleId}`;
       void updateDoc(doc(db, 'users', uid, 'bellSchedules', scheduleId), {

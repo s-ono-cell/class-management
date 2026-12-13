@@ -148,6 +148,18 @@ export function seedDemoStore(put: (path: string, data: Record<string, unknown>)
     createdAt: now, updatedAt: now,
   });
 
+  // 朝（0限）の枠: 朝にやることへのリンク（URLはダミー）
+  ['月', '火', '水', '木', '金'].forEach((day, i) => {
+    put(`users/${UID}/timetableSlots/demo-slot-morning-${i + 1}`, {
+      ownerId: UID, day, period: 0, subject: '朝',
+      links: [
+        { id: `demo-morning-a-${i}`, label: '出席簿', url: 'https://example.com/attendance' },
+        { id: `demo-morning-b-${i}`, label: '欠席連絡', url: 'https://example.com/contact' },
+      ],
+      createdAt: now, updatedAt: now,
+    });
+  });
+
   const logs: [number, string, string, string, string, string[], string, boolean][] = [
     [-1, '高1', 'A組', 'T.S', 'student', ['面談', '学習'], '情報Ⅰの課題提出が遅れがち。放課後に10分の個別フォローを実施し、次回の提出日を本人と確認。', true],
     [-3, '高1', 'B組', '12番', 'parent', ['保護者連絡', '欠席・遅刻'], '欠席連絡の電話。体調不良で2日間休み。復帰後に授業プリントを渡す。', false],

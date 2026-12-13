@@ -3,18 +3,21 @@ import { ArrowDown, ArrowUp, CalendarDays, Check, ExternalLink, Eye, EyeOff, Inb
 import { useGoogleCalendar } from '../hooks/useGoogleCalendar';
 import type { InboxItem } from '../hooks/useInbox';
 import type { StaffTask } from '../types/admin';
-import type { BellSchedule, TimetableSlot, Weekday } from '../types/workspace';
+import { periodLabel, type BellSchedule, type SubjectConfig, type SubjectProgressRecord, type TimetableSlot, type UnitPlanItem, type Weekday } from '../types/workspace';
 import { FaviconImg } from './SidebarMenu';
+import { SecretaryCard } from './SecretaryCard';
+import type { SecretaryInput } from '../lib/secretary';
 import { TodayCardsManager } from './TodayCardsManager';
 import { fillDate, isCardVisible, type TodayCard, type TodayCardInput } from '../hooks/useTodayCards';
 
-type BlockId = 'goals' | 'cards' | 'schedule' | 'lessons' | 'tasks' | 'inbox';
+type BlockId = 'secretary' | 'goals' | 'cards' | 'schedule' | 'lessons' | 'tasks' | 'inbox';
 interface BlockPref {
   id: BlockId;
   hidden: boolean;
 }
 
 const BLOCK_LABEL: Record<BlockId, string> = {
+  secretary: '秘書（今日のブリーフ）',
   goals: '今日のゴール',
   cards: '定型カード（やること＋直リンク）',
   schedule: '一日の予定',
@@ -22,7 +25,7 @@ const BLOCK_LABEL: Record<BlockId, string> = {
   tasks: '校務（期限が近いもの）',
   inbox: 'あとで受信箱',
 };
-const DEFAULT_BLOCKS: BlockPref[] = (['goals', 'cards', 'schedule', 'lessons', 'tasks', 'inbox'] as BlockId[]).map((id) => ({ id, hidden: false }));
+const DEFAULT_BLOCKS: BlockPref[] = (['secretary', 'goals', 'cards', 'schedule', 'lessons', 'tasks', 'inbox'] as BlockId[]).map((id) => ({ id, hidden: false }));
 const BLOCKS_KEY = 'infodesk_today_blocks';
 const GOALS_PREFIX = 'infodesk_today_goals_';
 const WEEKDAY_BY_JS: Record<number, Weekday> = { 1: '月', 2: '火', 3: '水', 4: '木', 5: '金' };
@@ -46,7 +49,8 @@ function loadBlocks(): BlockPref[] {
       for (const b of DEFAULT_BLOCKS) {
         if (seen.has(b.id)) continue;
         const gi = out.findIndex((x) => x.id === 'goals');
-        if (b.id === 'cards' && gi >= 0) out.splice(gi + 1, 0, b);
+        if (b.id === 'secretary') out.unshift(b);
+        else if (b.id === 'cards' && gi >= 0) out.splice(gi + 1, 0, b);
         else out.push(b);
       }
       return out;
@@ -96,6 +100,9 @@ interface Props {
   activeScheduleId: string;
   staffTasks: StaffTask[];
   inboxItems: InboxItem[];
+  subjects: SubjectConfig[];
+  unitPlans: UnitPlanItem[];
+  progressRecords: SubjectProgressRecord[];
   cards: TodayCard[];
   onSaveCard: (id: string | null, v: TodayCardInput) => void;
   onRemoveCard: (id: string) => void;
@@ -105,7 +112,7 @@ interface Props {
   onOpenSubjectByName: (name: string) => void;
 }
 
-export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, cards, onSaveCard, onRemoveCard, onMoveCard, onSetCardDone, onOpenCalendar, onOpenSubjectByName }: Props) {
+export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, subjects, unitPlans, progressRecords, cards, onSaveCard, onRemoveCard, onMoveCard, onSetCardDone, onOpenCalendar, onOpenSubjectByName }: Props) {
   const now = new Date();
   const todayKey = ymd(now);
   const [blocks, setBlocks] = useState<BlockPref[]>(loadBlocks);
@@ -163,6 +170,21 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const visibleCards = useMemo(() => cards.filter((c) => isCardVisible(c, now)), [cards, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const secretaryInput: SecretaryInput = {
+    now,
+    slots: lessons,
+    bell,
+    subjects,
+    unitPlans,
+    progressRecords,
+    cards: visibleCards.map((c) => ({ title: c.title, linkLabels: c.links.map((l) => l.label) })),
+    events: todaysEvents.map((e) => ({ allDay: e.allDay, start: e.start, end: e.end, title: e.title })),
+    tasks: dueTasks,
+    todayKey,
+    goals: goals.map((g) => g.text.trim()).filter(Boolean),
+    inboxCount: inboxItems.length,
+  };
+
   const move = (idx: number, dir: -1 | 1) =>
     setBlocks((prev) => {
       const j = idx + dir;
@@ -178,6 +200,8 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const render = (id: BlockId) => {
     switch (id) {
+      case 'secretary':
+        return <SecretaryCard key={id} input={secretaryInput} ready={!cal.loading} isSettingsMode={isSettingsMode} />;
       case 'goals':
         return (
           <Card key={id} icon={<Target className="w-3.5 h-3.5 text-rose-500" />} title="今日のゴール（最大3つ）" accent="border-t-rose-400">
@@ -291,7 +315,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                   const t = bell?.periods.find((p) => p.period === s.period);
                   return (
                     <li key={s.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                      <span className="w-10 shrink-0 text-xs font-bold text-slate-500">{s.period}限</span>
+                      <span className="w-10 shrink-0 text-xs font-bold text-slate-500">{periodLabel(s.period)}</span>
                       <span className="w-24 shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{t ? `${t.start}–${t.end}` : ''}</span>
                       <button
                         type="button"

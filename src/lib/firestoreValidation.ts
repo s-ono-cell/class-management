@@ -71,7 +71,7 @@ export function sanitizePeriods(periods: PeriodTimeRange[]): PeriodTimeRange[] {
     .slice(0, LIMITS.SCHEDULE_PERIODS_MAX)
     .map((p, idx) => ({
       period:
-        Number.isInteger(p.period) && p.period >= 1 && p.period <= LIMITS.SCHEDULE_PERIODS_MAX
+        Number.isInteger(p.period) && p.period >= 0 && p.period <= LIMITS.SCHEDULE_PERIODS_MAX
           ? p.period
           : Math.min(LIMITS.SCHEDULE_PERIODS_MAX, idx + 1),
       start: VALID_TIME_RE.test(p.start) ? p.start : '09:05',

@@ -8,6 +8,7 @@ import {
   type SubjectConfig,
   type TimetableSlot,
   type Weekday,
+  periodLabel,
 } from '../types/workspace';
 
 const WEEKDAY_BAND_STYLES: Record<Weekday, { band: string; count: string }> = {
@@ -75,7 +76,7 @@ interface TimetableLauncherProps {
     field: 'start' | 'end',
     value: string
   ) => void;
-  onAddSchedulePeriod: (scheduleId: string) => void;
+  onAddSchedulePeriod: (scheduleId: string, asMorning?: boolean) => void;
   onRemoveSchedulePeriod: (scheduleId: string, period: number) => void;
   onAddSlot: (day: Weekday, period: number, subject: string) => void;
   onRemoveSlot: (slotId: string) => void;
@@ -224,9 +225,13 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
     return max;
   }, [slots, activeSchedule]);
 
+  const hasMorning = useMemo(
+    () => slots.some((s) => s.period === 0) || Boolean(activeSchedule?.periods.some((p) => p.period === 0)),
+    [slots, activeSchedule]
+  );
   const periods = useMemo(
-    () => Array.from({ length: maxPeriod }, (_, i) => i + 1),
-    [maxPeriod]
+    () => Array.from({ length: maxPeriod + (hasMorning ? 1 : 0) }, (_, i) => i + (hasMorning ? 0 : 1)),
+    [maxPeriod, hasMorning]
   );
 
   const slotMapByDayAndPeriod = useMemo(() => {
@@ -456,14 +461,14 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold font-mono tabular-nums text-[#1A73E8] dark:text-blue-300">
-                      {p.period}限
+                      {periodLabel(p.period)}
                     </span>
                     {editingSchedule.periods.length > 1 && (
                       <button
                         type="button"
                         onClick={() => onRemoveSchedulePeriod(editingSchedule.id, p.period)}
-                        title={`${p.period}限を削除`}
-                        aria-label={`${p.period}限を削除`}
+                        title={`${periodLabel(p.period)}を削除`}
+                        aria-label={`${periodLabel(p.period)}を削除`}
                         className="p-0.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
                       >
                         <X className="w-3 h-3" />
@@ -474,7 +479,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                     <input
                       type="time"
                       value={p.start}
-                      aria-label={`${p.period}限開始時刻`}
+                      aria-label={`${periodLabel(p.period)}開始時刻`}
                       onChange={(e) =>
                         onUpdateSchedulePeriodTime(
                           editingSchedule.id,
@@ -489,7 +494,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                     <input
                       type="time"
                       value={p.end}
-                      aria-label={`${p.period}限終了時刻`}
+                      aria-label={`${periodLabel(p.period)}終了時刻`}
                       onChange={(e) =>
                         onUpdateSchedulePeriodTime(
                           editingSchedule.id,
@@ -514,6 +519,16 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                 <Plus className="w-3.5 h-3.5" />
                 <span>時限を追加</span>
               </button>
+              {!editingSchedule.periods.some((p) => p.period === 0) && (
+                <button
+                  type="button"
+                  onClick={() => onAddSchedulePeriod(editingSchedule.id, true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#1A73E8] hover:text-[#1A73E8] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>朝（1限の前）を追加</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowScheduleEditor(false)}
@@ -681,7 +696,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                 : 'text-slate-400 dark:text-slate-500'
                             }`}
                           >
-                            {period}限
+                            {periodLabel(period)}
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">
@@ -702,7 +717,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                                   setIsCustomInlineSubject(false);
                                 }}
                                 title="このコマに授業・予定を追加"
-                                aria-label={`${day}曜${period}限に授業を追加`}
+                                aria-label={`${day}曜${periodLabel(period)}に授業を追加`}
                                 className="opacity-0 group-hover/empty:opacity-100 focus-visible:opacity-100 p-1 rounded text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-opacity cursor-pointer shrink-0"
                               >
                                 <Plus className="w-3.5 h-3.5" />
@@ -818,7 +833,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                             title={timeLabel ? `${slot.subject} (${timeLabel})` : slot.subject}
                           >
                             <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400 mr-1.5">
-                              {slot.period}限
+                              {periodLabel(slot.period)}
                             </span>
                             <span>{slot.subject}</span>
                           </div>
@@ -844,7 +859,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                             }
                           >
                             <span className="font-mono tabular-nums text-[#1A73E8] dark:text-[#8AB4F8] mr-1.5">
-                              {slot.period}限
+                              {periodLabel(slot.period)}
                             </span>
                             <span>{slot.subject}</span>
                           </div>
