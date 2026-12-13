@@ -15,7 +15,6 @@ import {
   Timer,
   CalendarDays,
   Megaphone,
-  Sunrise,
   Trash2,
   X,
   Pencil,
@@ -41,7 +40,6 @@ interface SidebarMenuProps {
   onSelectSubject: (subjectId: string) => void;
   onSelectTimer: () => void;
   onSelectCalendar: () => void;
-  onSelectToday: () => void;
   onSelectAnnounce: () => void;
   subjects: SubjectConfig[];
   progressRecords: SubjectProgressRecord[];
@@ -294,7 +292,6 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   onSelectSubject,
   onSelectTimer,
   onSelectCalendar,
-  onSelectToday,
   onSelectAnnounce,
   subjects,
   progressRecords,
@@ -929,22 +926,6 @@ export const SidebarMenu = React.memo(function SidebarMenu({
 
         {/* カレンダー・タイマー */}
         <div className="border-t border-slate-200 dark:border-slate-800 pt-2 space-y-0.5">
-          <button
-            type="button"
-            onClick={onSelectToday}
-            title="今日"
-            aria-label="今日"
-            className={`w-full flex items-center text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              isCollapsed ? 'justify-center px-0 py-1.5' : 'gap-2 px-2.5 py-1.5'
-            } ${
-              activeNav.type === 'today'
-                ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
-                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <Sunrise className="w-4 h-4 shrink-0" />
-            {!isCollapsed && <span>今日</span>}
-          </button>
           <button
             type="button"
             onClick={onSelectCalendar}

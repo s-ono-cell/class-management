@@ -263,6 +263,8 @@ function AuthenticatedWorkspace() {
         activeScheduleId={activeScheduleId}
         workMode={workMode}
         onChangeWorkMode={changeWorkMode}
+        isTodayActive={activeNav.type === 'today'}
+        onSelectToday={handleSelectToday}
         staffTasks={staffTasks}
       />
 
@@ -284,7 +286,6 @@ function AuthenticatedWorkspace() {
           onSelectSubject={handleSelectSubject}
           onSelectTimer={handleSelectTimer}
           onSelectCalendar={handleSelectCalendar}
-          onSelectToday={handleSelectToday}
           onSelectAnnounce={handleSelectAnnounce}
           subjects={subjects}
           progressRecords={progressRecords}
