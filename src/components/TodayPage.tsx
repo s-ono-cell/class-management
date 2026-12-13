@@ -82,11 +82,12 @@ function loadGoals(day: string): Goal[] {
 }
 
 /** 見出し（小さく、色つきアイコン付き） */
-function Label({ icon, children, right }: { icon: React.ReactNode; children: React.ReactNode; right?: React.ReactNode }) {
+function Label({ icon, children, right, empty }: { icon: React.ReactNode; children: React.ReactNode; right?: React.ReactNode; empty?: string }) {
   return (
-    <h3 className="flex items-center gap-1.5 mb-2 text-xs font-bold tracking-wide text-slate-500 dark:text-slate-400">
+    <h3 className={`flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-500 dark:text-slate-400 ${empty ? '' : 'mb-2'}`}>
       {icon}
       {children}
+      {empty && <span className="ml-2 font-normal text-sm text-slate-400 dark:text-slate-500">{empty}</span>}
       <span className="flex-1" />
       {right}
     </h3>
@@ -329,14 +330,14 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         );
       case 'schedule':
         return (
-          <section key={id} className="py-4 first:pt-0">
-            <Label icon={<CalendarDays className="w-4 h-4 text-blue-500" />}>一日の予定</Label>
+          <section key={id} className="py-3 first:pt-0">
+            <Label icon={<CalendarDays className="w-4 h-4 text-blue-500" />} empty={cal.connected && todaysEvents.length === 0 ? 'なし' : undefined}>一日の予定</Label>
             {!cal.connected ? (
               <button type="button" onClick={onOpenCalendar} className="text-sm text-[#1967D2] dark:text-blue-300 hover:underline cursor-pointer">
                 カレンダーを開いてGoogleカレンダーに接続する
               </button>
             ) : todaysEvents.length === 0 ? (
-              <Quiet icon={<CalendarDays className="w-4 h-4" />}>予定: なし</Quiet>
+              null
             ) : (
               <ul className="space-y-1.5">
                 {todaysEvents.map((e) => (
@@ -347,8 +348,12 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                     }`}
                     style={e.id === nextEventId ? undefined : { borderLeftColor: e.color }}
                   >
-                    <span className="w-28 shrink-0 text-base font-bold tabular-nums text-slate-700 dark:text-slate-200">
-                      {e.allDay ? '終日' : `${hhmm(e.start)}–${hhmm(e.end)}`}
+                    <span className="w-28 shrink-0">
+                      {e.allDay ? (
+                        <span className="inline-block rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-600 dark:text-slate-300">終日</span>
+                      ) : (
+                        <span className="text-base font-bold tabular-nums text-slate-700 dark:text-slate-200">{`${hhmm(e.start)}–${hhmm(e.end)}`}</span>
+                      )}
                     </span>
                     <span className={`min-w-0 truncate text-base ${e.id === nextEventId ? 'font-bold' : ''} text-slate-900 dark:text-slate-100`}>{e.title}</span>
                     {e.id === nextEventId && <span className="shrink-0 rounded bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5">次</span>}
@@ -360,10 +365,10 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         );
       case 'lessons':
         return (
-          <section key={id} className="py-4">
-            <Label icon={<Sun className="w-4 h-4 text-amber-500" />}>今日の授業</Label>
+          <section key={id} className="py-3">
+            <Label icon={<Sun className="w-4 h-4 text-amber-500" />} empty={lessons.length === 0 ? 'なし' : undefined}>今日の授業</Label>
             {lessons.length === 0 ? (
-              <Quiet icon={<Sun className="w-4 h-4" />}>授業: なし</Quiet>
+              null
             ) : (
               <ul className="space-y-2.5">
                 {lessons.map((s) => {
@@ -403,10 +408,10 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         );
       case 'tasks':
         return (
-          <section key={id} className="py-4">
-            <Label icon={<ListChecks className="w-4 h-4 text-red-500" />}>校務（期限が近いもの）</Label>
+          <section key={id} className="py-3">
+            <Label icon={<ListChecks className="w-4 h-4 text-red-500" />} empty={dueTasks.length === 0 ? '3日以内の期限なし' : undefined}>校務の期限</Label>
             {dueTasks.length === 0 ? (
-              <Quiet icon={<ListChecks className="w-4 h-4" />}>3日以内の期限: なし</Quiet>
+              null
             ) : (
               <ul className="space-y-2">
                 {dueTasks.map((t) => {
@@ -415,7 +420,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                   return (
                     <li key={t.id} className="flex items-center gap-3">
                       <span
-                        className={`w-20 shrink-0 text-center rounded-md px-2 py-1 text-xs font-bold tabular-nums ${
+                        className={`w-20 shrink-0 text-center rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
                           over
                             ? 'bg-red-600 text-white'
                             : today
@@ -435,10 +440,10 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         );
       case 'inbox':
         return (
-          <section key={id} className="py-4 last:pb-0">
-            <Label icon={<Inbox className="w-4 h-4 text-amber-600" />}>あとで受信箱{inboxItems.length > 0 ? `（${inboxItems.length}）` : ''}</Label>
+          <section key={id} className="py-3 last:pb-0">
+            <Label icon={<Inbox className="w-4 h-4 text-amber-600" />} empty={inboxItems.length === 0 ? '空' : undefined}>あとで受信箱{inboxItems.length > 0 ? `（${inboxItems.length}）` : ''}</Label>
             {inboxItems.length === 0 ? (
-              <Quiet icon={<Inbox className="w-4 h-4" />}>受信箱: 空</Quiet>
+              null
             ) : (
               <ul className="space-y-1">
                 {inboxItems.slice(0, 5).map((i) => (
