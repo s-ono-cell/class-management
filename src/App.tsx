@@ -18,6 +18,7 @@ import { useStaffCategories } from './hooks/useStaffCategories';
 import { useStaffDesk } from './hooks/useStaffDesk';
 import { StaffDesk } from './components/StaffDesk';
 import { CalendarPage } from './components/CalendarPage';
+import { TodayPage } from './components/TodayPage';
 import { useInbox } from './hooks/useInbox';
 import { InboxBar } from './components/InboxBar';
 import { useStaffExtras } from './hooks/useStaffExtras';
@@ -32,7 +33,20 @@ function AuthenticatedWorkspace() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isTimetableOpen, setIsTimetableOpen] = useState(true);
   const [isSettingsMode, setIsSettingsMode] = useState(false);
-  const [activeNav, setActiveNav] = useState<ActiveNavTarget>({ type: 'workspace' });
+  const [activeNav, setActiveNav] = useState<ActiveNavTarget>(() => {
+    // その日の最初に開いたときだけ「今日」を表示（以降は通常の画面）
+    try {
+      const d = new Date();
+      const k = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      if (localStorage.getItem('infodesk_today_seen') !== k) {
+        localStorage.setItem('infodesk_today_seen', k);
+        return { type: 'today' };
+      }
+    } catch {
+      /* ignore */
+    }
+    return { type: 'workspace' };
+  });
   const [workMode, setWorkMode] = useState<'class' | 'admin'>(() =>
     localStorage.getItem('infodesk_work_mode') === 'admin' ? 'admin' : 'class'
   );
@@ -191,6 +205,9 @@ function AuthenticatedWorkspace() {
   const handleSelectCalendar = useCallback(() => {
     setActiveNav({ type: 'calendar' });
   }, []);
+  const handleSelectToday = useCallback(() => {
+    setActiveNav({ type: 'today' });
+  }, []);
 
   const handleRemoveSubject = useCallback(
     (subjectId: string) => {
@@ -209,7 +226,7 @@ function AuthenticatedWorkspace() {
     return subjects.find((s) => s.id === activeNav.subjectId) ?? null;
   }, [activeNav, subjects]);
 
-  const isMainView = activeNav.type !== 'timer' && activeNav.type !== 'calendar';
+  const isMainView = activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today';
   const isWorkspaceActive =
     activeNav.type === 'workspace' || (activeNav.type === 'subject' && !selectedSubject);
 
@@ -257,6 +274,7 @@ function AuthenticatedWorkspace() {
           onSelectSubject={handleSelectSubject}
           onSelectTimer={handleSelectTimer}
           onSelectCalendar={handleSelectCalendar}
+          onSelectToday={handleSelectToday}
           subjects={subjects}
           progressRecords={progressRecords}
           onAddSubject={addSubject}
@@ -433,6 +451,18 @@ function AuthenticatedWorkspace() {
             )}
 
             {activeNav.type === 'calendar' && <CalendarPage isSettingsMode={isSettingsMode} />}
+            {activeNav.type === 'today' && (
+              <TodayPage
+                isSettingsMode={isSettingsMode}
+                timetable={timetable}
+                bellSchedules={bellSchedules}
+                activeScheduleId={activeScheduleId}
+                staffTasks={staffTasks}
+                inboxItems={inboxItems}
+                onOpenCalendar={handleSelectCalendar}
+                onOpenSubjectByName={handleSelectSubjectByName}
+              />
+            )}
 
             <div className={activeNav.type === 'timer' ? 'block' : 'hidden'}>
               <TimerView isActive={activeNav.type === 'timer'} />
