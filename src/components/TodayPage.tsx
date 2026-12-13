@@ -75,17 +75,23 @@ function loadGoals(day: string): Goal[] {
 }
 
 /** 見出し: 小さく、淡く。箱は使わず、細い線とあき(余白)で区切る */
-function H({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+const TONES = {
+  rose: ['text-rose-600 dark:text-rose-400', 'bg-rose-300 dark:bg-rose-800'],
+  blue: ['text-blue-600 dark:text-blue-400', 'bg-blue-300 dark:bg-blue-800'],
+  emerald: ['text-emerald-600 dark:text-emerald-400', 'bg-emerald-300 dark:bg-emerald-800'],
+  red: ['text-red-600 dark:text-red-400', 'bg-red-300 dark:bg-red-800'],
+  amber: ['text-amber-600 dark:text-amber-400', 'bg-amber-300 dark:bg-amber-800'],
+} as const;
+function H({ children, tone }: { children: React.ReactNode; tone: keyof typeof TONES }) {
   return (
-    <h3 className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
+    <h3 className={`mb-2 flex items-center gap-2 text-sm font-bold tracking-wide ${TONES[tone][0]}`}>
       {children}
-      <span className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
-      {right}
+      <span className={`h-0.5 flex-1 rounded ${TONES[tone][1]}`} />
     </h3>
   );
 }
 
-const BOX = 'rounded-md bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800 shadow-sm p-5';
+const BOX = 'rounded-md bg-white dark:bg-slate-900 ring-1 ring-slate-200 dark:ring-slate-800 shadow-sm p-3.5';
 
 const Muted = ({ children }: { children: React.ReactNode }) => <p className="text-base text-slate-400 dark:text-slate-500">{children}</p>;
 
@@ -251,8 +257,8 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const goalsPanel = (
     <section className={BOX}>
-      <H>今日のゴール</H>
-      <ul className="space-y-2.5">
+      <H tone="rose">今日のゴール</H>
+      <ul className="space-y-1.5">
         {goals.map((g, i) => (
           <li key={i} className="flex items-center gap-3">
             <button
@@ -279,7 +285,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         ))}
       </ul>
       {goalCandidates.length > 0 && goals.some((g) => !g.text.trim()) && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 pl-10 text-sm text-slate-500 dark:text-slate-400">
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 pl-10 text-sm text-slate-500 dark:text-slate-400">
           <span className="text-xs text-slate-400">候補</span>
           {goalCandidates.map((c) => (
             <button key={c.text} type="button" onClick={() => adoptGoal(c.text)} className="max-w-[18rem] truncate hover:text-slate-900 dark:hover:text-slate-100 hover:underline cursor-pointer" title={c.text}>
@@ -294,13 +300,13 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const cardsPanel = (
     <section className={BOX}>
-      <H>定型作業</H>
+      <H tone="emerald">定型作業</H>
       {visibleCards.length === 0 ? (
         <Muted>今日の定型作業はありません</Muted>
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {visibleCards.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 py-2.5">
+            <li key={c.id} className="flex items-center gap-3 py-1.5">
               <button
                 type="button"
                 aria-label="完了にする"
@@ -332,7 +338,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const timelinePanel = (
     <section className={BOX}>
-      <H>今日の流れ</H>
+      <H tone="blue">今日の流れ</H>
       {!cal.connected && timeline.length === 0 ? (
         <button type="button" onClick={onOpenCalendar} className="text-base text-blue-700 dark:text-blue-300 hover:underline cursor-pointer">
           カレンダーに接続すると、予定もここに並びます
@@ -344,7 +350,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
           {timeline.map((x) => {
             const isNext = x.key === nextKey;
             return (
-              <li key={x.key} className={`grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-x-3 py-2 ${x.past ? 'opacity-40' : ''}`}>
+              <li key={x.key} className={`grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-x-3 py-1.5 ${x.past ? 'opacity-40' : ''}`}>
                 <span className={`text-sm font-semibold tabular-nums ${isNext ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}`}>{x.time}</span>
                 <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                   {x.kind === 'lesson' && <span className="text-xs font-bold text-amber-600 dark:text-amber-400">{x.sub}</span>}
@@ -376,7 +382,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const tasksPanel = (
     <section className={BOX}>
-      <H>校務の期限</H>
+      <H tone="red">校務の期限</H>
       {dueTasks.length === 0 ? (
         <Muted>3日以内の期限はありません</Muted>
       ) : (
@@ -385,7 +391,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
             const over = t.dueDate < todayKey;
             const today = t.dueDate === todayKey;
             return (
-              <li key={t.id} className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+              <li key={t.id} className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-x-3 py-1">
                 <span className={`text-sm font-bold tabular-nums ${over ? 'text-red-600' : today ? 'text-amber-600' : 'text-slate-400 dark:text-slate-500'}`}>
                   {over ? '期限切れ' : today ? '今日' : t.dueDate.slice(5).replace('-', '/')}
                 </span>
@@ -402,13 +408,13 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const inboxPanel = (
     <section className={BOX}>
-      <H>{inboxItems.length > 0 ? `あとで受信箱（${inboxItems.length}）` : 'あとで受信箱'}</H>
+      <H tone="amber">{inboxItems.length > 0 ? `あとで受信箱（${inboxItems.length}）` : 'あとで受信箱'}</H>
       {inboxItems.length === 0 ? (
         <Muted>空です</Muted>
       ) : (
         <ul>
           {inboxItems.slice(0, 4).map((i) => (
-            <li key={i.id} className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-x-3 py-1.5">
+            <li key={i.id} className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-x-3 py-1">
               <span className="truncate text-xs text-slate-400" title={i.from}>{i.from}</span>
               <span className="truncate text-base text-slate-800 dark:text-slate-100" title={i.text}>{i.text}</span>
             </li>
@@ -443,9 +449,9 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[9.5rem_minmax(0,1.3fr)_minmax(0,1fr)] lg:items-stretch">
+      <div className="grid gap-3 lg:grid-cols-[9rem_minmax(0,1.3fr)_minmax(0,1fr)] lg:items-stretch">
         <header className="lg:row-start-1 lg:pt-1">
-          <h2 className="text-4xl font-black tracking-tight leading-none text-slate-900 dark:text-slate-50">{dateNum}</h2>
+          <h2 className="text-3xl whitespace-nowrap font-black tracking-tight leading-none text-slate-900 dark:text-slate-50">{dateNum}</h2>
           <p className="mt-2 text-xl font-medium text-slate-500 dark:text-slate-400">{dow}</p>
         </header>
         {shown('secretary') && (
@@ -457,7 +463,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
         {shown('timeline') && <div className="lg:col-start-3 lg:row-start-2 [&>section]:h-full">{timelinePanel}</div>}
         {shown('cards') && <div className="lg:col-start-2 lg:row-start-3">{cardsPanel}</div>}
         {(shown('tasks') || shown('inbox')) && (
-          <div className="lg:col-start-3 lg:row-start-3 space-y-5">
+          <div className="lg:col-start-3 lg:row-start-3 space-y-3">
             {shown('tasks') && tasksPanel}
             {shown('inbox') && inboxPanel}
           </div>
