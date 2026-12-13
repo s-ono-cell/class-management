@@ -104,6 +104,7 @@ export function useWorkspaceData() {
   const [activeScheduleId, setActiveScheduleId] = useState<string>('sched-normal');
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [seeded, setSeeded] = useState<boolean>(true);
+  const [dayNotes, setDayNotes] = useState<Record<string, string>>({});
   const [todos, setTodos] = useState<OrderedTodoItem[]>([]);
   const [subjects, setSubjects] = useState<OrderedSubjectConfig[]>([]);
   const [progressRecords, setProgressRecords] = useState<SubjectProgressRecord[]>([]);
@@ -191,6 +192,14 @@ export function useWorkspaceData() {
                 : 'sched-normal'
             );
             setSeeded(Boolean(data.seeded));
+            const dn: Record<string, string> = {};
+            if (data.dayNotes && typeof data.dayNotes === 'object') {
+              for (const d of ['月', '火', '水', '木', '金']) {
+                const v = (data.dayNotes as Record<string, unknown>)[d];
+                if (typeof v === 'string' && v) dn[d] = v.slice(0, 30);
+              }
+            }
+            setDayNotes(dn);
             setPreferencesLoaded(true);
           }
         },
@@ -850,6 +859,23 @@ export function useWorkspaceData() {
     [uid, timetable]
   );
 
+  const setDayNote = useCallback(
+    (day: string, text: string) => {
+      if (!uid || !['月', '火', '水', '木', '金'].includes(day)) return;
+      const next: Record<string, string> = { ...dayNotes };
+      const clean = text.replace(/\s+/g, ' ').trim().slice(0, 30);
+      if (clean) next[day] = clean;
+      else delete next[day];
+      setDayNotes(next);
+      const path = `users/${uid}/preferences/active`;
+      void updateDoc(doc(db, 'users', uid, 'preferences', 'active'), {
+        dayNotes: next,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, path));
+    },
+    [uid, dayNotes]
+  );
+
   const selectBellSchedule = useCallback(
     (scheduleId: string) => {
       if (!uid || activeScheduleId === scheduleId) return;
@@ -1422,6 +1448,8 @@ export function useWorkspaceData() {
     updateTimetableLink,
     removeTimetableLink,
     selectBellSchedule,
+    dayNotes,
+    setDayNote,
     addBellSchedule,
     removeBellSchedule,
     updateBellSchedulePeriodTime,

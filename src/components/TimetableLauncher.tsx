@@ -68,6 +68,8 @@ interface TimetableLauncherProps {
   activeScheduleId: string;
   subjects?: SubjectConfig[];
   onSelectSchedule: (scheduleId: string) => void;
+  dayNotes?: Record<string, string>;
+  onSetDayNote?: (day: string, text: string) => void;
   onAddSchedule: (name: string) => string | null;
   onRemoveSchedule: (scheduleId: string) => void;
   onUpdateSchedulePeriodTime: (
@@ -94,6 +96,8 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
   activeScheduleId,
   subjects = [],
   onSelectSchedule,
+  dayNotes = {},
+  onSetDayNote,
   onAddSchedule,
   onRemoveSchedule,
   onUpdateSchedulePeriodTime,
@@ -108,6 +112,8 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
 }: TimetableLauncherProps) {
   const [showSlotForm, setShowSlotForm] = useState(false);
   const [showScheduleEditor, setShowScheduleEditor] = useState(false);
+  const [editingNoteDay, setEditingNoteDay] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
   const [editingScheduleId, setEditingScheduleId] = useState(activeScheduleId);
   const [newScheduleName, setNewScheduleName] = useState('');
 
@@ -655,10 +661,46 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
               <div
                 className={`flex items-center justify-between px-2 py-1 ${WEEKDAY_BAND_STYLES[day].band}`}
               >
-                <span className="text-xs font-bold">
-                  {day}曜日
+                <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold">
+                  <span className="shrink-0">{day}曜日</span>
                   {currentPeriodState.weekday === day && (
-                    <span className="ml-1.5 rounded bg-[#1A73E8] px-1 py-px text-[10px] font-semibold text-white">今日</span>
+                    <span className="shrink-0 rounded bg-[#1A73E8] px-1 py-px text-[10px] font-semibold text-white">今日</span>
+                  )}
+                  {editingNoteDay === day ? (
+                    <input
+                      autoFocus
+                      value={noteDraft}
+                      maxLength={30}
+                      onChange={(e) => setNoteDraft(e.target.value)}
+                      onBlur={() => {
+                        onSetDayNote?.(day, noteDraft);
+                        setEditingNoteDay(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                        else if (e.key === 'Escape') {
+                          setNoteDraft(dayNotes[day] ?? '');
+                          setEditingNoteDay(null);
+                        }
+                      }}
+                      placeholder="例: 放送礼拝"
+                      className="min-w-0 flex-1 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1 py-px text-xs font-medium text-slate-900 dark:text-slate-100"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!onSetDayNote) return;
+                        setNoteDraft(dayNotes[day] ?? '');
+                        setEditingNoteDay(day);
+                      }}
+                      title="クリックでメモを入力（例: 放送礼拝）"
+                      className={`min-w-0 truncate text-left cursor-text rounded px-1 ${
+                        dayNotes[day] ? 'font-bold' : 'font-normal opacity-40 hover:opacity-100'
+                      }`}
+                    >
+                      {dayNotes[day] || '＋メモ'}
+                    </button>
                   )}
                 </span>
                 <span className={`text-[11px] tabular-nums ${WEEKDAY_BAND_STYLES[day].count}`}>

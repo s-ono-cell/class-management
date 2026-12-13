@@ -89,7 +89,16 @@ service cloud.firestore {
 
     function isValidPreferences(data, userId) {
       return data.keys().hasAll(['ownerId', 'activeScheduleId', 'seeded', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'activeScheduleId', 'seeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'activeScheduleId', 'seeded', 'dayNotes', 'createdAt', 'updatedAt'])
+        && (!('dayNotes' in data) || (
+          data.dayNotes is map
+          && data.dayNotes.keys().hasOnly(['月', '火', '水', '木', '金'])
+          && (!('月' in data.dayNotes) || (data.dayNotes['月'] is string && data.dayNotes['月'].size() <= 30))
+          && (!('火' in data.dayNotes) || (data.dayNotes['火'] is string && data.dayNotes['火'].size() <= 30))
+          && (!('水' in data.dayNotes) || (data.dayNotes['水'] is string && data.dayNotes['水'].size() <= 30))
+          && (!('木' in data.dayNotes) || (data.dayNotes['木'] is string && data.dayNotes['木'].size() <= 30))
+          && (!('金' in data.dayNotes) || (data.dayNotes['金'] is string && data.dayNotes['金'].size() <= 30))
+        ))
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && isValidId(data.activeScheduleId)
@@ -327,7 +336,8 @@ service cloud.firestore {
           && (
             incoming().diff(existing()).affectedKeys().hasOnly(['activeScheduleId', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['activeScheduleId', 'seeded', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['activeScheduleId', 'seeded', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['dayNotes', 'updatedAt'])
           );
         allow delete: if false;
       }

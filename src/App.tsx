@@ -101,6 +101,8 @@ function AuthenticatedWorkspace() {
     timetable,
     bellSchedules,
     activeScheduleId,
+    dayNotes,
+    setDayNote,
     todos,
     subjects,
     progressRecords,
@@ -353,6 +355,8 @@ function AuthenticatedWorkspace() {
                 activeScheduleId={activeScheduleId}
                 subjects={subjects}
                 onSelectSchedule={selectBellSchedule}
+                dayNotes={dayNotes}
+                onSetDayNote={setDayNote}
                 onAddSchedule={addBellSchedule}
                 onRemoveSchedule={removeBellSchedule}
                 onUpdateSchedulePeriodTime={updateBellSchedulePeriodTime}
