@@ -17,6 +17,7 @@ import type { AdminView } from './types/admin';
 import { useStaffCategories } from './hooks/useStaffCategories';
 import { useStaffDesk } from './hooks/useStaffDesk';
 import { StaffDesk } from './components/StaffDesk';
+import { ClassroomAnnouncePage } from './components/ClassroomAnnouncePage';
 import { CalendarPage } from './components/CalendarPage';
 import { TodayPage } from './components/TodayPage';
 import { useTodayCards } from './hooks/useTodayCards';
@@ -210,6 +211,9 @@ function AuthenticatedWorkspace() {
   const handleSelectCalendar = useCallback(() => {
     setActiveNav({ type: 'calendar' });
   }, []);
+  const handleSelectAnnounce = useCallback(() => {
+    setActiveNav({ type: 'announce' });
+  }, []);
   const handleSelectToday = useCallback(() => {
     setActiveNav({ type: 'today' });
   }, []);
@@ -231,7 +235,7 @@ function AuthenticatedWorkspace() {
     return subjects.find((s) => s.id === activeNav.subjectId) ?? null;
   }, [activeNav, subjects]);
 
-  const isMainView = activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today';
+  const isMainView = activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce';
   const isWorkspaceActive =
     activeNav.type === 'workspace' || (activeNav.type === 'subject' && !selectedSubject);
 
@@ -280,6 +284,7 @@ function AuthenticatedWorkspace() {
           onSelectTimer={handleSelectTimer}
           onSelectCalendar={handleSelectCalendar}
           onSelectToday={handleSelectToday}
+          onSelectAnnounce={handleSelectAnnounce}
           subjects={subjects}
           progressRecords={progressRecords}
           onAddSubject={addSubject}
@@ -459,6 +464,7 @@ function AuthenticatedWorkspace() {
             )}
 
             {activeNav.type === 'calendar' && <CalendarPage isSettingsMode={isSettingsMode} />}
+            {activeNav.type === 'announce' && <ClassroomAnnouncePage />}
             {activeNav.type === 'today' && (
               <TodayPage
                 isSettingsMode={isSettingsMode}
