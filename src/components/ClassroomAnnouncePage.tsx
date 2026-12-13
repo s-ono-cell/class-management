@@ -284,7 +284,7 @@ export function ClassroomAnnouncePage() {
 
           <div>
             <div className="mb-1 flex items-center">
-              <p className="text-xs font-bold text-slate-500">予約中（このアプリで作ったもの）</p>
+              <p className="text-xs font-bold text-slate-500">予約中</p>
               <button type="button" onClick={() => void loadScheduled(courses)} disabled={busy} className={`${btn} ml-auto`}>
                 更新
               </button>
