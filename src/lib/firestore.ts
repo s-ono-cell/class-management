@@ -20,6 +20,7 @@ import {
   type DocumentData,
 } from 'firebase/firestore';
 import { seedDemoStore } from './demoSeed';
+import { countReads, labelOf } from './readCounter';
 
 export { Timestamp };
 export type { DocumentData };
@@ -167,7 +168,10 @@ export const serverTimestamp = (() => (isDemoMode() ? { [SENT]: 'ts' } : fServer
 export const deleteField = (() => (isDemoMode() ? { [SENT]: 'del' } : fDeleteField())) as typeof fDeleteField;
 
 export const getDoc = ((ref: any) => {
-  if (!isD(ref)) return (fGetDoc as any)(ref);
+  if (!isD(ref)) {
+    countReads(labelOf(ref), 1);
+    return (fGetDoc as any)(ref);
+  }
   return Promise.resolve(mkDocSnap(ref.id, getStore().get(ref.path)));
 }) as typeof fGetDoc;
 
@@ -213,7 +217,28 @@ export const writeBatch = ((db: any) => {
 }) as unknown as typeof fWriteBatch;
 
 export const onSnapshot = ((target: any, onNext: any, onError?: any) => {
-  if (!isD(target)) return (fOnSnapshot as any)(target, onNext, onError);
+  if (!isD(target)) {
+    // 実データ: 読み取り回数を概算（初回=件数、以降=変更件数。端末キャッシュ・自分の書き込みは数えない）
+    const label = labelOf(target);
+    let first = true;
+    return (fOnSnapshot as any)(
+      target,
+      (snap: any) => {
+        try {
+          const meta = snap?.metadata;
+          if (!meta?.fromCache && !meta?.hasPendingWrites) {
+            if (typeof snap.docChanges === 'function') countReads(label, first ? snap.size : snap.docChanges().length);
+            else countReads(label, 1);
+            first = false;
+          }
+        } catch {
+          /* カウント失敗は無視 */
+        }
+        onNext(snap);
+      },
+      onError
+    );
+  }
   const emit = () => {
     if (target.coll !== undefined) {
       const docs = runQuery(target).map((r) => mkDocSnap(r.id, r.data));
