@@ -1,10 +1,29 @@
 import { initializeApp } from 'firebase/app';
+import { ReCaptchaEnterpriseProvider, initializeAppCheck } from 'firebase/app-check';
 import { GoogleAuthProvider, getAuth } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const firebaseApp = app;
+
+/** reCAPTCHA Enterprise（Fraud Defense）のサイトキー。公開されても問題のない値 */
+const APP_CHECK_SITE_KEY = '6Ldv-0UuAAAAAPbOSIepQzwU0Kq727YBP8iju_Jo';
+
+// App Check: Firebase AI Logic（Gemini）等へのリクエストに、このアプリ由来であることの証明を付ける。
+// 体験版・ローカル開発（ドメイン未登録）では初期化しない。
+try {
+  const demo = localStorage.getItem('infodesk_demo_mode') === '1';
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (!demo && !local && APP_CHECK_SITE_KEY) {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(APP_CHECK_SITE_KEY),
+      isTokenAutoRefreshEnabled: true,
+    });
+  }
+} catch (e) {
+  console.warn('App Check の初期化に失敗しました', e);
+}
 
 // CRITICAL: Pass firestoreDatabaseId from firebase-applet-config.json
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
