@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Plus, Printer, X } from 'lucide-react';
+import { Pencil, Plus, Printer, X } from 'lucide-react';
 import type {
   ProgressStatus,
   SubjectConfig,
@@ -18,14 +18,14 @@ interface ProgressGridProps {
     lessonNo: string,
     unit: string,
     status: ProgressStatus,
-    note: string
+    note: string,
+    nextAim?: string
   ) => void;
   onRemoveRecord: (recordId: string) => void;
+  onUpdateRecord: (recordId: string, patch: { date: string; note: string; nextAim: string }) => void;
   highlightClass?: string;
   onSelectUnit?: (planId: string) => void;
 }
-
-const QUICK_NOTES = ['自習', '課題提出', '小テスト', '次回は教科書から', '考査'];
 
 // 区切り日（考査など）として赤太字で強調する備考のキーワード
 const MILESTONE_RE = /考査|期末|中間/;
@@ -56,12 +56,19 @@ export function ProgressGrid({
   records,
   onAddRecord,
   onRemoveRecord,
+  onUpdateRecord,
   highlightClass,
   onSelectUnit,
 }: ProgressGridProps) {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [date, setDate] = useState(today());
   const [note, setNote] = useState('');
+  const [nextAim, setNextAim] = useState('');
+  // 既存の記録を編集中
+  const [editRecId, setEditRecId] = useState<string | null>(null);
+  const [editDate, setEditDate] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [editAim, setEditAim] = useState('');
   const tableRef = useRef<HTMLDivElement>(null);
 
   const cellMap = useMemo(() => {
@@ -81,6 +88,21 @@ export function ProgressGrid({
     setEditingKey(key);
     setDate(today());
     setNote('');
+    setNextAim('');
+    setEditRecId(null);
+  };
+
+  const startEdit = (r: SubjectProgressRecord) => {
+    setEditingKey(null);
+    setEditRecId(r.id);
+    setEditDate(r.date);
+    setEditNote(r.note);
+    setEditAim(r.nextAim ?? '');
+  };
+  const saveEdit = () => {
+    if (!editRecId) return;
+    onUpdateRecord(editRecId, { date: editDate, note: editNote, nextAim: editAim });
+    setEditRecId(null);
   };
 
   const submit = (plan: UnitPlanItem, cls: string) => {
@@ -88,9 +110,10 @@ export function ProgressGrid({
     const nextHour = existing.length + 1;
     const lessonNo = `${plan.lessonNo.trim()} (${nextHour}回目)`.trim();
     const status: ProgressStatus = '進行中';
-    onAddRecord(subject.id, date, cls, lessonNo, plan.unit, status, note.trim());
+    onAddRecord(subject.id, date, cls, lessonNo, plan.unit, status, note.trim(), nextAim.trim());
     setEditingKey(null);
     setNote('');
+    setNextAim('');
   };
 
   const handlePrint = () => {
@@ -202,35 +225,99 @@ export function ProgressGrid({
                           : ''
                       }`}
                     >
-                      {list.map((r) => (
-                        <div key={r.id} className="group flex items-start gap-1 leading-snug">
-                          <span className="tabular-nums font-semibold text-slate-700 dark:text-slate-200">
-                            {shortDate(r.date)}
-                          </span>
-                          <span
-                            className={`flex-1 break-all ${
-                              MILESTONE_RE.test(r.note)
-                                ? 'text-red-600 dark:text-red-400 font-bold'
-                                : 'text-slate-600 dark:text-slate-300'
-                            }`}
-                          >
-                            {r.note}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label="記録を削除"
-                            onClick={() => {
-                              if (window.confirm(`${shortDate(r.date)} の記録を削除しますか？`)) {
-                                onRemoveRecord(r.id);
-                              }
-                            }}
-                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-slate-400 hover:text-red-500 cursor-pointer"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
-
+                      {list.map((r) =>
+                        editRecId === r.id ? (
+                          <div key={r.id} className="my-1 space-y-1">
+                            <input
+                              type="date"
+                              value={editDate}
+                              onChange={(e) => setEditDate(e.target.value)}
+                              className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-1 py-0.5"
+                            />
+                            <label className="block text-[10px] font-semibold text-slate-500">進捗</label>
+                            <input
+                              autoFocus
+                              type="text"
+                              value={editNote}
+                              onChange={(e) => setEditNote(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                                  e.preventDefault();
+                                  saveEdit();
+                                } else if (e.key === 'Escape') setEditRecId(null);
+                              }}
+                              className="w-full rounded border border-blue-400 bg-white dark:bg-slate-800 px-1 py-0.5"
+                            />
+                            <label className="block text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">次回へ</label>
+                            <input
+                              type="text"
+                              value={editAim}
+                              onChange={(e) => setEditAim(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                                  e.preventDefault();
+                                  saveEdit();
+                                } else if (e.key === 'Escape') setEditRecId(null);
+                              }}
+                              className="w-full rounded border border-indigo-300 bg-white dark:bg-slate-800 px-1 py-0.5"
+                            />
+                            <div className="flex gap-1">
+                              <button type="button" onClick={saveEdit} className="rounded bg-blue-600 px-2 py-0.5 text-white cursor-pointer">
+                                保存
+                              </button>
+                              <button type="button" onClick={() => setEditRecId(null)} className="rounded border border-slate-300 dark:border-slate-700 px-2 py-0.5 cursor-pointer">
+                                キャンセル
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div key={r.id} className="group leading-snug mb-0.5">
+                            <div className="flex items-start gap-1">
+                              <span className="tabular-nums font-semibold text-slate-700 dark:text-slate-200">{shortDate(r.date)}</span>
+                              <button
+                                type="button"
+                                onClick={() => startEdit(r)}
+                                title="クリックで編集"
+                                className={`flex-1 break-all text-left cursor-text hover:bg-slate-100 dark:hover:bg-slate-800 rounded ${
+                                  MILESTONE_RE.test(r.note) ? 'text-red-600 dark:text-red-400 font-bold' : 'text-slate-600 dark:text-slate-300'
+                                }`}
+                              >
+                                {r.note || <span className="text-slate-300">（進捗なし）</span>}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="記録を編集"
+                                onClick={() => startEdit(r)}
+                                className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-slate-400 hover:text-blue-600 cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="記録を削除"
+                                onClick={() => {
+                                  if (window.confirm(`${shortDate(r.date)} の記録を削除しますか？`)) {
+                                    onRemoveRecord(r.id);
+                                  }
+                                }}
+                                className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-slate-400 hover:text-red-500 cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                            {r.nextAim && (
+                              <button
+                                type="button"
+                                onClick={() => startEdit(r)}
+                                title="クリックで編集"
+                                className="ml-8 block text-left text-[11px] text-indigo-600 dark:text-indigo-300 hover:underline cursor-text"
+                              >
+                                <span className="font-semibold">次回へ</span> {r.nextAim}
+                              </button>
+                            )}
+                          </div>
+                        )
+                      )}
 
                       {editingKey === key ? (
                         <div className="mt-1 space-y-1">
@@ -240,11 +327,12 @@ export function ProgressGrid({
                             onChange={(e) => setDate(e.target.value)}
                             className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-1 py-0.5"
                           />
+                          <label className="block text-[10px] font-semibold text-slate-500">進捗</label>
                           <input
                             autoFocus
                             type="text"
                             value={note}
-                            placeholder="ひとこと（Enterで確定）"
+                            placeholder="今日やったこと（Enterで確定）"
                             onChange={(e) => setNote(e.target.value)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
@@ -256,18 +344,22 @@ export function ProgressGrid({
                             }}
                             className="w-full rounded border border-blue-400 bg-white dark:bg-slate-800 px-1 py-0.5"
                           />
-                          <div className="flex flex-wrap gap-1">
-                            {QUICK_NOTES.map((q) => (
-                              <button
-                                key={q}
-                                type="button"
-                                onClick={() => setNote(q)}
-                                className="rounded-full border border-slate-300 dark:border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-600 dark:text-slate-300 hover:border-blue-500 cursor-pointer"
-                              >
-                                {q}
-                              </button>
-                            ))}
-                          </div>
+                          <label className="block text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">次回へ</label>
+                          <input
+                            type="text"
+                            value={nextAim}
+                            placeholder="次回のねらい・目標（Enterで確定）"
+                            onChange={(e) => setNextAim(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                                e.preventDefault();
+                                submit(plan, cls);
+                              } else if (e.key === 'Escape') {
+                                setEditingKey(null);
+                              }
+                            }}
+                            className="w-full rounded border border-indigo-300 bg-white dark:bg-slate-800 px-1 py-0.5"
+                          />
                           <div className="flex gap-1">
                             <button
                               type="button"

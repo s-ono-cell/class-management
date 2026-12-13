@@ -117,6 +117,7 @@ function lessonLines(subjectName: string, i: SecretaryInput, cfg: SecretaryConfi
     if (!last) continue;
     let line = `  ${cls}: 前回 ${last.date.slice(5)} 第${last.lessonNo}回「${last.unit}」${last.status}`;
     if (cfg.sendProgressNotes && last.note) line += `（メモ: ${last.note.slice(0, 80)}）`;
+    if (last.nextAim) line += ` 次回のねらい: ${last.nextAim.slice(0, 120)}`;
     out.push(line);
   }
   const plans = i.unitPlans.filter((p) => p.subjectId === sub.id).sort((a, b) => a.order - b.order);

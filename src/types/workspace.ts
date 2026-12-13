@@ -75,6 +75,8 @@ export interface SubjectProgressRecord {
   unit: string;
   status: ProgressStatus;
   note: string;
+  /** 次回のねらい・目標（「次回へ」） */
+  nextAim?: string;
   createdAt: number;
 }
 

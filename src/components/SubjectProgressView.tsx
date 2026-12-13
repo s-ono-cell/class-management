@@ -29,9 +29,11 @@ interface SubjectProgressViewProps {
     lessonNo: string,
     unit: string,
     status: ProgressStatus,
-    note: string
+    note: string,
+    nextAim?: string
   ) => void;
   onRemoveRecord: (recordId: string) => void;
+  onUpdateRecord: (recordId: string, patch: { date: string; note: string; nextAim: string }) => void;
   onAddUnitPlanItem: (
     subjectId: string,
     lessonNo: string,
@@ -56,6 +58,7 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
   onUpdateSubjectColor,
   onAddRecord,
   onRemoveRecord,
+  onUpdateRecord,
   onAddUnitPlanItem,
   onUpdateUnitPlanItem,
   onRemoveUnitPlanItem,
@@ -253,6 +256,7 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
         records={subjectRecords}
         onAddRecord={onAddRecord}
         onRemoveRecord={onRemoveRecord}
+        onUpdateRecord={onUpdateRecord}
         highlightClass={targetClassName}
         onSelectUnit={setSelectedUnitId}
       />
