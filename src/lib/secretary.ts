@@ -59,6 +59,9 @@ export interface CachedBrief {
   date: string;
   text: string;
   at: number;
+  /** 使ったモデルと所要時間（ミリ秒）。表示用 */
+  model?: string;
+  ms?: number;
 }
 export function loadBrief(date: string): CachedBrief | null {
   try {
@@ -181,25 +184,47 @@ export const isModelUnavailable = (e: unknown): boolean =>
 /** 設定のモデルを先頭に、使えるモデルが見つかるまで順に試す */
 const FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
 
-export async function generateBrief(input: SecretaryInput, cfg: SecretaryConfig): Promise<{ text: string; model: string }> {
+/** 思考を最小にして、短い要約を速く返させる（モデル系列ごとに指定方法が違う） */
+const thinkingFor = (name: string): Record<string, unknown> | undefined =>
+  /2\.5/.test(name) ? { thinkingBudget: 0 } : /(^|-)3(\.|-)|latest/.test(name) ? { thinkingLevel: 'minimal' } : undefined;
+
+export async function generateBrief(
+  input: SecretaryInput,
+  cfg: SecretaryConfig
+): Promise<{ text: string; model: string; ms: number }> {
   const { getAI, getGenerativeModel, GoogleAIBackend } = await import('firebase/ai');
   const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
   const prompt = buildContext(input, cfg);
   const candidates = [cfg.model, ...FALLBACK_MODELS.filter((m) => m !== cfg.model)];
   const failures: string[] = [];
+
+  const call = async (name: string, thinking: Record<string, unknown> | undefined) => {
+    const model = getGenerativeModel(ai, {
+      model: name,
+      systemInstruction: SYSTEM,
+      generationConfig: { maxOutputTokens: 2500, temperature: 0.3, ...(thinking ? { thinkingConfig: thinking } : {}) },
+    });
+    const res = await model.generateContent(prompt);
+    const text = res.response.text().trim();
+    if (!text) throw new Error('empty');
+    // 出力枠の不足で途中終了した場合は、そのモデルの結果を採用しない
+    if (res.response.candidates?.[0]?.finishReason === 'MAX_TOKENS') throw new Error('MAX_TOKENS');
+    return text;
+  };
+
   for (const name of candidates) {
+    const t0 = Date.now();
     try {
-      const model = getGenerativeModel(ai, {
-        model: name,
-        systemInstruction: SYSTEM,
-        generationConfig: { maxOutputTokens: 2500, temperature: 0.3 },
-      });
-      const res = await model.generateContent(prompt);
-      const text = res.response.text().trim();
-      if (!text) throw new Error('empty');
-      // 出力枠の不足で途中終了した場合は、そのモデルの結果を採用しない
-      if (res.response.candidates?.[0]?.finishReason === 'MAX_TOKENS') throw new Error('MAX_TOKENS');
-      return { text, model: name };
+      let text: string;
+      try {
+        text = await call(name, thinkingFor(name) as never);
+      } catch (e) {
+        // 思考の指定が通らないモデルは、指定なしでやり直す
+        if (thinkingFor(name) && /thinking|INVALID_ARGUMENT|400/i.test(e instanceof Error ? e.message : '') && !isModelUnavailable(e)) {
+          text = await call(name, undefined);
+        } else throw e;
+      }
+      return { text, model: name, ms: Date.now() - t0 };
     } catch (e) {
       if (!isModelUnavailable(e)) throw e;
       const code = /429|RESOURCE_EXHAUSTED|quota/i.test(e instanceof Error ? e.message : '') ? '上限' : '未提供';

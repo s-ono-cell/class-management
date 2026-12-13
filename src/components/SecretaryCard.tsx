@@ -45,8 +45,8 @@ export function SecretaryCard({ input, ready, isSettingsMode }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const { text, model } = await generateBrief(inputRef.current, cfg);
-      const b = { date: inputRef.current.todayKey, text, at: Date.now() };
+      const { text, model, ms } = await generateBrief(inputRef.current, cfg);
+      const b = { date: inputRef.current.todayKey, text, at: Date.now(), model, ms };
       saveBrief(b);
       setBrief(b);
       // 使えたモデルを覚えておく
@@ -114,6 +114,12 @@ export function SecretaryCard({ input, ready, isSettingsMode }: Props) {
         {cfg.enabled && (
           <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-100">
             {loading && !brief ? '作成中…' : text}
+          </p>
+        )}
+        {cfg.enabled && brief?.model && (
+          <p className="text-[10px] text-slate-400">
+            {brief.model}
+            {brief.ms ? ` ・ ${(brief.ms / 1000).toFixed(1)}秒` : ''}
           </p>
         )}
         {cfg.enabled && isDemo && <p className="text-[11px] text-slate-500">体験版ではAIを使わず、決まった形の要約を表示しています。</p>}
