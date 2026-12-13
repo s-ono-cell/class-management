@@ -1,3 +1,4 @@
+import { ReadCounter } from './ReadCounter';
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, GraduationCap, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import type { BellSchedule } from '../types/workspace';
@@ -116,6 +117,7 @@ export const Header = React.memo(function Header({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <ReadCounter />
           {userLabel && (
             <span
               title={userLabel}
