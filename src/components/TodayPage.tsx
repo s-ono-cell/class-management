@@ -193,9 +193,26 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
     events: todaysEvents.map((e) => ({ allDay: e.allDay, start: e.start, end: e.end, title: e.title })),
     tasks: dueTasks,
     todayKey,
-    goals: goals.map((g) => g.text.trim()).filter(Boolean),
     inboxCount: inboxItems.length,
   };
+
+  // ゴールの候補: 期限が近い校務（期限切れ・今日・明日…の順）→ 今日の定型作業。アプリ内のデータから、その場で作る
+  const goalCandidates = useMemo(() => {
+    const taken = new Set(goals.map((g) => g.text.trim()));
+    const out: { text: string; hint: string }[] = [];
+    for (const t of dueTasks) {
+      const hint = t.dueDate < todayKey ? '期限切れ' : t.dueDate === todayKey ? '今日まで' : `${t.dueDate.slice(5).replace('-', '/')}まで`;
+      out.push({ text: t.title, hint });
+    }
+    for (const c of visibleCards) out.push({ text: c.title, hint: '定型' });
+    const seen = new Set<string>();
+    return out.filter((c) => !taken.has(c.text) && !seen.has(c.text) && seen.add(c.text)).slice(0, 4);
+  }, [goals, dueTasks, visibleCards, todayKey]);
+  const adoptGoal = (text: string) =>
+    setGoals((p) => {
+      const i = p.findIndex((g) => !g.text.trim());
+      return i < 0 ? p : p.map((g, j) => (j === i ? { text: text.slice(0, 120), done: false } : g));
+    });
 
   const move = (idx: number, dir: -1 | 1) =>
     setBlocks((prev) => {
@@ -244,6 +261,23 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
                 </li>
               ))}
             </ul>
+            {goalCandidates.length > 0 && goals.some((g) => !g.text.trim()) && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-slate-400">候補</span>
+                {goalCandidates.map((c) => (
+                  <button
+                    key={c.text}
+                    type="button"
+                    onClick={() => adoptGoal(c.text)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 ring-1 ring-rose-200 dark:ring-rose-900/60 px-3 py-1 text-sm text-slate-800 dark:text-slate-100 cursor-pointer"
+                  >
+                    <span className="text-rose-500 font-bold">＋</span>
+                    <span className="max-w-[16rem] truncate">{c.text}</span>
+                    <span className="text-[10px] text-slate-500">{c.hint}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         );
       case 'cards':
