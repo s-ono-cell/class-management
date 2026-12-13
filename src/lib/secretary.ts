@@ -22,8 +22,10 @@ export const DEFAULT_SECRETARY_CONFIG: SecretaryConfig = {
   sendEventTitles: false,
   sendTaskTitles: false,
   sendProgressNotes: false,
-  model: 'gemini-2.5-flash',
+  model: 'gemini-2.5-flash-lite',
 };
+/** 以前の版が自動で保存していたモデル名。現在は初期値（Lite）に戻す */
+const AUTO_SAVED_MODELS = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
 const CFG_KEY = 'infodesk_secretary_cfg';
 const BRIEF_KEY = 'infodesk_secretary_brief';
 
@@ -37,7 +39,7 @@ export function loadSecretaryConfig(): SecretaryConfig {
         sendTaskTitles: Boolean(raw.sendTaskTitles),
         sendProgressNotes: Boolean(raw.sendProgressNotes),
         model:
-          typeof raw.model === 'string' && raw.model.trim() && raw.model.trim() !== 'gemini-3.6-flash'
+          typeof raw.model === 'string' && raw.model.trim() && !AUTO_SAVED_MODELS.includes(raw.model.trim())
             ? raw.model.trim().slice(0, 60)
             : DEFAULT_SECRETARY_CONFIG.model,
       };
@@ -182,7 +184,7 @@ export const isModelUnavailable = (e: unknown): boolean =>
   );
 
 /** 設定のモデルを先頭に、使えるモデルが見つかるまで順に試す */
-const FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
+const FALLBACK_MODELS = ['gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-3.6-flash'];
 
 /** 思考を最小にして、短い要約を速く返させる（モデル系列ごとに指定方法が違う） */
 const thinkingFor = (name: string): Record<string, unknown> | undefined =>
