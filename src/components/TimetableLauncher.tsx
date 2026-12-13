@@ -526,7 +526,7 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                   className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#1A73E8] hover:text-[#1A73E8] cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>朝（1限の前）を追加</span>
+                  <span>0限（1限の前）を追加</span>
                 </button>
               )}
               <button

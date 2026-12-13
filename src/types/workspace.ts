@@ -311,5 +311,5 @@ export function normalizeUnitPlanItem(raw: Partial<UnitPlanItem>): UnitPlanItem 
 }
 
 
-/** 0限は「朝」（1限の前の枠）として扱う */
-export const periodLabel = (n: number): string => (n === 0 ? '朝' : `${n}限`);
+/** 0限（1限の前の朝の枠） */
+export const periodLabel = (n: number): string => (n === 0 ? '0限' : `${n}限`);
