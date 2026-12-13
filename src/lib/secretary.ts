@@ -172,18 +172,36 @@ const SYSTEM = [
   'データにない事実は書かない。生徒・保護者の個人情報を推測しない。',
 ].join('\n');
 
-export async function generateBrief(input: SecretaryInput, cfg: SecretaryConfig): Promise<string> {
+/** モデル名が見つからない（404）エラーか */
+export const isModelNotFound = (e: unknown): boolean =>
+  /404|NOT_FOUND|is not found|no longer available|not supported for generateContent/i.test(e instanceof Error ? e.message : String(e));
+
+/** 設定のモデルを先頭に、使えるモデルが見つかるまで順に試す */
+const FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+
+export async function generateBrief(input: SecretaryInput, cfg: SecretaryConfig): Promise<{ text: string; model: string }> {
   const { getAI, getGenerativeModel, GoogleAIBackend } = await import('firebase/ai');
   const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() });
-  const model = getGenerativeModel(ai, {
-    model: cfg.model,
-    systemInstruction: SYSTEM,
-    generationConfig: { maxOutputTokens: 400, temperature: 0.3 },
-  });
-  const res = await model.generateContent(buildContext(input, cfg));
-  const text = res.response.text().trim();
-  if (!text) throw new Error('empty');
-  return text;
+  const prompt = buildContext(input, cfg);
+  const candidates = [cfg.model, ...FALLBACK_MODELS.filter((m) => m !== cfg.model)];
+  let lastErr: unknown = null;
+  for (const name of candidates) {
+    try {
+      const model = getGenerativeModel(ai, {
+        model: name,
+        systemInstruction: SYSTEM,
+        generationConfig: { maxOutputTokens: 400, temperature: 0.3 },
+      });
+      const res = await model.generateContent(prompt);
+      const text = res.response.text().trim();
+      if (!text) throw new Error('empty');
+      return { text, model: name };
+    } catch (e) {
+      lastErr = e;
+      if (!isModelNotFound(e)) throw e;
+    }
+  }
+  throw lastErr ?? new Error('no model');
 }
 
 /** AIを使えない/準備中のときの、決まった形の要約 */

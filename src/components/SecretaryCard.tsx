@@ -20,7 +20,7 @@ const friendlyError = (e: unknown): string => {
     return '準備中です。Firebaseコンソールの「AI Logic」で Gemini Developer API を有効にしてください。';
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(m)) return '無料枠の上限に達しました。しばらくしてから「更新」してください。';
   if (/404|NOT_FOUND|is not found|not supported for generateContent/i.test(m))
-    return `モデル名が使えません（${m.replace(/\s+/g, ' ').slice(0, 120)}）。設定でモデル名を変えてください。`;
+    return `試したモデルがすべて使えません（${m.replace(/\s+/g, ' ').slice(0, 500)}）。設定でモデル名を変えてください。`;
   return `生成できませんでした: ${m.replace(/\s+/g, ' ').slice(0, 600)}`;
 };
 
@@ -45,10 +45,16 @@ export function SecretaryCard({ input, ready, isSettingsMode }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const text = await generateBrief(inputRef.current, cfg);
+      const { text, model } = await generateBrief(inputRef.current, cfg);
       const b = { date: inputRef.current.todayKey, text, at: Date.now() };
       saveBrief(b);
       setBrief(b);
+      // 使えたモデルを覚えておく
+      if (model !== cfg.model) {
+        const next = { ...cfg, model };
+        setCfg(next);
+        saveSecretaryConfig(next);
+      }
     } catch (e) {
       setError(friendlyError(e));
     } finally {
