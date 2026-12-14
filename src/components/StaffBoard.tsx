@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Circle, Hourglass, Plus, Trash2, UserRound, X } from 'lucide-react';
 import type { StaffTaskInput } from '../hooks/useStaffTasks';
 import {
   STAFF_PRIORITIES,
@@ -8,6 +8,7 @@ import {
   formatDue,
   type StaffCategory,
   type StaffTask,
+  type StaffTaskBall,
   type StaffTaskStatus,
 } from '../types/admin';
 
@@ -19,10 +20,11 @@ interface StaffBoardProps {
   onAdd: (input: StaffTaskInput) => void;
   onUpdate: (id: string, input: StaffTaskInput) => void;
   onMove: (id: string, status: StaffTaskStatus) => void;
+  onSetBall: (id: string, ball: StaffTaskBall) => void;
   onRemove: (id: string) => void;
 }
 
-type Filter = 'all' | 'soon' | 'important';
+type Filter = 'all' | 'soon' | 'important' | 'mine';
 
 const inputCls =
   'w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-sm';
@@ -35,6 +37,33 @@ const emptyInput = (category: string, categories: StaffCategory[]): StaffTaskInp
   note: '',
 });
 
+const BALL_NEXT: Record<StaffTaskBall, StaffTaskBall> = { '': 'me', me: 'other', other: '' };
+const BALL_TITLE: Record<StaffTaskBall, string> = {
+  '': 'ボールの所在: 未設定（クリックで「自分の番」に）',
+  me: 'ボールは自分にあります（クリックで「相手待ち」に）',
+  other: 'ボールは相手にあります＝返事・対応待ち（クリックで解除）',
+};
+/** ボールの所在をアイコンだけで示す: 自分=青い人 / 相手=黄色の砂時計 / 未設定=薄い丸 */
+function BallChip({ ball, onClick }: { ball: StaffTaskBall; onClick: () => void }) {
+  const cls =
+    ball === 'me'
+      ? 'bg-indigo-600 text-white'
+      : ball === 'other'
+        ? 'bg-amber-100 text-amber-700 ring-1 ring-amber-400'
+        : 'text-slate-300 dark:text-slate-600 ring-1 ring-slate-200 dark:ring-slate-700 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={BALL_TITLE[ball]}
+      aria-label={BALL_TITLE[ball]}
+      className={`mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full cursor-pointer ${cls}`}
+    >
+      {ball === 'me' ? <UserRound className="h-3 w-3" /> : ball === 'other' ? <Hourglass className="h-3 w-3" /> : <Circle className="h-3 w-3" />}
+    </button>
+  );
+}
+
 export const StaffBoard = React.memo(function StaffBoard({
   isSettingsMode,
   tasks,
@@ -43,6 +72,7 @@ export const StaffBoard = React.memo(function StaffBoard({
   onAdd,
   onUpdate,
   onMove,
+  onSetBall,
   onRemove,
 }: StaffBoardProps) {
   const [filter, setFilter] = useState<Filter>('all');
@@ -55,6 +85,7 @@ export const StaffBoard = React.memo(function StaffBoard({
       tasks.filter((t) => {
         if (category !== 'ALL' && t.category !== category) return false;
         if (filter === 'important') return t.priority !== 'normal';
+        if (filter === 'mine') return t.status !== 'done' && t.ball === 'me';
         if (filter === 'soon') {
           const d = formatDue(t.dueDate).days;
           return t.status !== 'done' && (t.priority === 'urgent' || (d !== null && d <= 7));
@@ -97,6 +128,7 @@ export const StaffBoard = React.memo(function StaffBoard({
               ['all', 'すべて'],
               ['soon', '今週期限・急ぎ'],
               ['important', '重要案件'],
+              ['mine', '自分の番'],
             ] as [Filter, string][]
           ).map(([id, label]) => (
             <button
@@ -179,7 +211,7 @@ export const StaffBoard = React.memo(function StaffBoard({
                         e.dataTransfer.setData('text/plain', t.id);
                         e.dataTransfer.effectAllowed = 'move';
                       }}
-                      className={`relative flex min-h-[3.4rem] cursor-grab active:cursor-grabbing overflow-hidden rounded-md border bg-white dark:bg-slate-900 text-xs transition-opacity ${
+                      className={`group/card relative flex min-h-[3.4rem] cursor-grab active:cursor-grabbing overflow-hidden rounded-md border bg-white dark:bg-slate-900 text-xs transition-opacity ${
                         t.status === 'done' ? 'opacity-60' : ''
                       }`}
                       style={{ borderColor: `${color}66` }}
@@ -191,6 +223,7 @@ export const StaffBoard = React.memo(function StaffBoard({
                       >
                         {t.category.replace(/\s*[（(].*$/, '').slice(0, 4)}
                       </span>
+                      <div className="flex min-w-0 flex-1 items-start gap-1">
                       <button
                         type="button"
                         onClick={() =>
@@ -227,6 +260,8 @@ export const StaffBoard = React.memo(function StaffBoard({
                           </span>
                         )}
                       </button>
+                        {t.status !== 'done' && <BallChip ball={t.ball ?? ''} onClick={() => onSetBall(t.id, BALL_NEXT[t.ball ?? ''])} />}
+                      </div>
                       <div className="shrink-0 flex flex-col items-end justify-between gap-1 py-1.5 pr-1.5">
                         <span
                           className={`text-[11px] tabular-nums whitespace-nowrap ${

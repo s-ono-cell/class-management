@@ -147,7 +147,7 @@ service cloud.firestore {
 
     function isValidStaffTask(data, userId) {
       return data.keys().hasAll(['ownerId', 'title', 'category', 'status', 'priority', 'dueDate', 'note', 'order', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'title', 'category', 'status', 'priority', 'dueDate', 'note', 'order', 'completedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'title', 'category', 'status', 'priority', 'dueDate', 'note', 'ball', 'order', 'completedAt', 'createdAt', 'updatedAt'])
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
@@ -157,6 +157,7 @@ service cloud.firestore {
         && data.dueDate is string && (data.dueDate == '' || data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))
         && data.note is string && data.note.size() <= 1000
         && (data.order is int || data.order is float)
+        && (!('ball' in data) || (data.ball is string && data.ball in ['', 'me', 'other']))
         && (!('completedAt' in data) || data.completedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -446,7 +447,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'priority', 'dueDate', 'note', 'status', 'completedAt', 'order', 'updatedAt']);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'priority', 'dueDate', 'note', 'ball', 'status', 'completedAt', 'order', 'updatedAt']);
         allow delete: if isVerifiedOwner(userId) && isValidId(taskId);
       }
 

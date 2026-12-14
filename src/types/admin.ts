@@ -1,4 +1,6 @@
 export type StaffTaskStatus = 'todo' | 'doing' | 'review' | 'done';
+/** ボールの所在: me=自分が持っている / other=相手の返事・対応待ち / ''=指定なし */
+export type StaffTaskBall = '' | 'me' | 'other';
 export type StaffTaskPriority = 'normal' | 'important' | 'urgent';
 
 export interface StaffTask {
@@ -10,6 +12,7 @@ export interface StaffTask {
   /** YYYY-MM-DD。期限なしは空文字 */
   dueDate: string;
   note: string;
+  ball?: StaffTaskBall;
   order: number;
   completedAt?: number;
   createdAt: number;

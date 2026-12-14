@@ -19,6 +19,7 @@ import { sanitizeBoundedString } from '../lib/firestoreValidation';
 import {
   STAFF_CATEGORIES,
   type StaffTask,
+  type StaffTaskBall,
   type StaffTaskPriority,
   type StaffTaskStatus,
 } from '../types/admin';
@@ -78,6 +79,7 @@ export function useStaffTasks() {
               priority,
               dueDate: typeof data.dueDate === 'string' ? data.dueDate : '',
               note: typeof data.note === 'string' ? data.note : '',
+              ball: data.ball === 'me' || data.ball === 'other' ? data.ball : '',
               order: typeof data.order === 'number' ? data.order : 0,
               completedAt: data.completedAt ? toMillis(data.completedAt) : undefined,
               createdAt: toMillis(data.createdAt),
@@ -137,6 +139,17 @@ export function useStaffTasks() {
     [uid]
   );
 
+  const setBall = useCallback(
+    (id: string, ball: StaffTaskBall) => {
+      if (!uid || !['', 'me', 'other'].includes(ball)) return;
+      const path = `users/${uid}/staffTasks/${id}`;
+      void updateDoc(doc(db, 'users', uid, 'staffTasks', id), { ball, updatedAt: serverTimestamp() }).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, path)
+      );
+    },
+    [uid]
+  );
+
   const removeTask = useCallback(
     (id: string) => {
       if (!uid) return;
@@ -148,5 +161,5 @@ export function useStaffTasks() {
     [uid]
   );
 
-  return { tasks, addTask, updateTask, moveTask, removeTask };
+  return { tasks, addTask, updateTask, moveTask, setBall, removeTask };
 }
