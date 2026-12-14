@@ -92,6 +92,17 @@ export const Header = React.memo(function Header({
             <span>{workMode === 'admin' ? '校務ワークスペース' : '授業ワークスペース'}</span>
           </h1>
           <div className="flex rounded-md bg-slate-100 dark:bg-slate-800 p-0.5 text-xs shrink-0" role="tablist" aria-label="モード切替">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isTodayActive}
+              onClick={onSelectToday}
+              className={`px-2.5 py-1 rounded whitespace-nowrap cursor-pointer ${
+                isTodayActive ? 'bg-[#188038] text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+              }`}
+            >
+              今日
+            </button>
             {([['class', '授業'], ['admin', '校務']] as const).map(([id, label]) => (
               <button
                 key={id}
@@ -106,17 +117,6 @@ export const Header = React.memo(function Header({
                 {label}
               </button>
             ))}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isTodayActive}
-              onClick={onSelectToday}
-              className={`px-2.5 py-1 rounded whitespace-nowrap cursor-pointer ${
-                isTodayActive ? 'bg-[#188038] text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
-              }`}
-            >
-              今日
-            </button>
           </div>
           <div className="hidden 2xl:block">
             <LiveClock />
