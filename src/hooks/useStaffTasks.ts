@@ -69,7 +69,8 @@ export function useStaffTasks() {
         const list: StaffTask[] = snap.docs
           .map((d) => {
             const data = d.data({ serverTimestamps: 'estimate' });
-            const status = STATUSES.includes(data.status) ? data.status : 'todo';
+            const raw = STATUSES.includes(data.status) ? data.status : 'todo';
+            const status = raw === 'review' ? 'doing' : raw; // 「確認・決裁待ち」は廃止 → 進行中に統合
             const priority = PRIORITIES.includes(data.priority) ? data.priority : 'normal';
             return {
               id: d.id,
