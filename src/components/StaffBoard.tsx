@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Circle, Hourglass, Plus, Trash2, UserRound, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import type { StaffTaskInput } from '../hooks/useStaffTasks';
 import {
   STAFF_PRIORITIES,
@@ -37,30 +37,54 @@ const emptyInput = (category: string, categories: StaffCategory[]): StaffTaskInp
   note: '',
 });
 
-const BALL_NEXT: Record<StaffTaskBall, StaffTaskBall> = { '': 'me', me: 'other', other: '' };
-const BALL_TITLE: Record<StaffTaskBall, string> = {
-  '': 'ボールの所在: 未設定（クリックで「自分の番」に）',
-  me: 'ボールは自分にあります（クリックで「相手待ち」に）',
-  other: 'ボールは相手にあります＝返事・対応待ち（クリックで解除）',
-};
-/** ボールの所在をアイコンだけで示す: 自分=青い人 / 相手=黄色の砂時計 / 未設定=薄い丸 */
-function BallChip({ ball, onClick }: { ball: StaffTaskBall; onClick: () => void }) {
-  const cls =
-    ball === 'me'
-      ? 'bg-indigo-600 text-white'
-      : ball === 'other'
-        ? 'bg-amber-100 text-amber-700 ring-1 ring-amber-400'
-        : 'text-slate-300 dark:text-slate-600 ring-1 ring-slate-200 dark:ring-slate-700 opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100';
+function BallIcon({ className }: { className?: string }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={BALL_TITLE[ball]}
-      aria-label={BALL_TITLE[ball]}
-      className={`mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full cursor-pointer ${cls}`}
-    >
-      {ball === 'me' ? <UserRound className="h-3 w-3" /> : ball === 'other' ? <Hourglass className="h-3 w-3" /> : <Circle className="h-3 w-3" />}
-    </button>
+    <svg viewBox="0 0 16 16" className={className} aria-hidden="true">
+      <circle cx="8" cy="8" r="7" fill="currentColor" />
+      <path d="M2.2 5.2c3.2 1.2 8.4 1.2 11.6 0M2.2 10.8c3.2-1.2 8.4-1.2 11.6 0" fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="1" />
+    </svg>
+  );
+}
+
+/**
+ * ボールの所在: 左の枠にボール=自分が持っている / 右の枠=相手が持っている（返事・対応待ち）。
+ * 左の矢印は、ボールを相手へ投げる（右にあるときは受け取る）。枠を直接押して置くこともできる。
+ */
+function BallTrack({ ball, onChange }: { ball: StaffTaskBall; onChange: (b: StaffTaskBall) => void }) {
+  const slot = (side: 'me' | 'other') => {
+    const has = ball === side;
+    return (
+      <button
+        type="button"
+        onClick={() => onChange(has ? '' : side)}
+        title={has ? (side === 'me' ? 'ボールは自分にあります（クリックで解除）' : 'ボールは相手にあります＝返事待ち（クリックで解除）') : side === 'me' ? 'ボールを自分に置く' : 'ボールを相手に置く'}
+        aria-label={side === 'me' ? 'ボールを自分に' : 'ボールを相手に'}
+        className={`flex h-4 w-4 items-center justify-center rounded-full cursor-pointer ${
+          has ? (side === 'me' ? 'text-indigo-600' : 'text-amber-500') : 'text-transparent hover:text-slate-300 dark:hover:text-slate-600'
+        }`}
+      >
+        <BallIcon className="h-3.5 w-3.5" />
+      </button>
+    );
+  };
+  const toOther = ball !== 'other';
+  return (
+    <span className="mt-1.5 flex shrink-0 items-center gap-1">
+      <button
+        type="button"
+        onClick={() => onChange(toOther ? 'other' : 'me')}
+        title={toOther ? 'ボールを相手に投げる' : 'ボールを受け取る（自分へ）'}
+        aria-label={toOther ? 'ボールを相手に投げる' : 'ボールを受け取る'}
+        className="flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600 cursor-pointer"
+      >
+        {toOther ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
+      </button>
+      <span className="flex items-center rounded-full bg-slate-100 dark:bg-slate-800 ring-1 ring-slate-200 dark:ring-slate-700 px-0.5">
+        {slot('me')}
+        <span className="mx-px h-3 w-px bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
+        {slot('other')}
+      </span>
+    </span>
   );
 }
 
@@ -260,7 +284,7 @@ export const StaffBoard = React.memo(function StaffBoard({
                           </span>
                         )}
                       </button>
-                        {t.status !== 'done' && <BallChip ball={t.ball ?? ''} onClick={() => onSetBall(t.id, BALL_NEXT[t.ball ?? ''])} />}
+                        {t.status !== 'done' && <BallTrack ball={t.ball ?? ''} onChange={(b) => onSetBall(t.id, b)} />}
                       </div>
                       <div className="shrink-0 flex flex-col items-end justify-between gap-1 py-1.5 pr-1.5">
                         <span
