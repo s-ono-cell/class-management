@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import type { StaffTaskInput } from '../hooks/useStaffTasks';
 import {
   STAFF_PRIORITIES,
@@ -37,54 +37,36 @@ const emptyInput = (category: string, categories: StaffCategory[]): StaffTaskInp
   note: '',
 });
 
+/** 白地に赤い縫い目のボール */
 function BallIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" className={className} aria-hidden="true">
-      <circle cx="8" cy="8" r="7" fill="currentColor" />
-      <path d="M2.2 5.2c3.2 1.2 8.4 1.2 11.6 0M2.2 10.8c3.2-1.2 8.4-1.2 11.6 0" fill="none" stroke="#fff" strokeOpacity=".75" strokeWidth="1" />
+      <circle cx="8" cy="8" r="7" fill="#fff" stroke="#94A3B8" strokeWidth="1" />
+      <path d="M2.4 4.6c3.2 1.6 8 1.6 11.2 0M2.4 11.4c3.2-1.6 8-1.6 11.2 0" fill="none" stroke="#DC2626" strokeWidth="1.2" strokeLinecap="round" />
     </svg>
   );
 }
 
 /**
- * ボールの所在: 左の枠にボール=自分が持っている / 右の枠=相手が持っている（返事・対応待ち）。
- * 左の矢印は、ボールを相手へ投げる（右にあるときは受け取る）。枠を直接押して置くこともできる。
+ * ボールの所在: 左=自分が持っている（初期値）/ 右=相手が持っている（返事・対応待ち）。
+ * 枠のどこを押しても、ボールが左右に動く。
  */
 function BallTrack({ ball, onChange }: { ball: StaffTaskBall; onChange: (b: StaffTaskBall) => void }) {
-  const slot = (side: 'me' | 'other') => {
-    const has = ball === side;
-    return (
-      <button
-        type="button"
-        onClick={() => onChange(has ? '' : side)}
-        title={has ? (side === 'me' ? 'ボールは自分にあります（クリックで解除）' : 'ボールは相手にあります＝返事待ち（クリックで解除）') : side === 'me' ? 'ボールを自分に置く' : 'ボールを相手に置く'}
-        aria-label={side === 'me' ? 'ボールを自分に' : 'ボールを相手に'}
-        className={`flex h-4 w-4 items-center justify-center rounded-full cursor-pointer ${
-          has ? (side === 'me' ? 'text-indigo-600' : 'text-amber-500') : 'text-transparent hover:text-slate-300 dark:hover:text-slate-600'
-        }`}
-      >
-        <BallIcon className="h-3.5 w-3.5" />
-      </button>
-    );
-  };
-  const toOther = ball !== 'other';
+  const other = ball === 'other';
   return (
-    <span className="mt-1.5 flex shrink-0 items-center gap-1">
-      <button
-        type="button"
-        onClick={() => onChange(toOther ? 'other' : 'me')}
-        title={toOther ? 'ボールを相手に投げる' : 'ボールを受け取る（自分へ）'}
-        aria-label={toOther ? 'ボールを相手に投げる' : 'ボールを受け取る'}
-        className="flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-600 cursor-pointer"
-      >
-        {toOther ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
-      </button>
-      <span className="flex items-center rounded-full bg-slate-100 dark:bg-slate-800 ring-1 ring-slate-200 dark:ring-slate-700 px-0.5">
-        {slot('me')}
-        <span className="mx-px h-3 w-px bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
-        {slot('other')}
+    <button
+      type="button"
+      onClick={() => onChange(other ? 'me' : 'other')}
+      title={other ? 'ボールは相手にあります（返事・対応待ち）。クリックで自分に戻す' : 'ボールは自分にあります。クリックで相手に投げる'}
+      aria-label={other ? 'ボールは相手にあります' : 'ボールは自分にあります'}
+      className={`relative mt-1.5 h-5 w-11 shrink-0 rounded-full ring-1 cursor-pointer transition-colors ${
+        other ? 'bg-amber-50 dark:bg-amber-950/40 ring-amber-300' : 'bg-slate-100 dark:bg-slate-800 ring-slate-200 dark:ring-slate-700'
+      }`}
+    >
+      <span className={`absolute top-0.5 h-4 w-4 transition-all duration-200 ${other ? 'left-[calc(100%-1.125rem)]' : 'left-0.5'}`}>
+        <BallIcon className="h-4 w-4 drop-shadow-sm" />
       </span>
-    </span>
+    </button>
   );
 }
 
@@ -109,7 +91,7 @@ export const StaffBoard = React.memo(function StaffBoard({
       tasks.filter((t) => {
         if (category !== 'ALL' && t.category !== category) return false;
         if (filter === 'important') return t.priority !== 'normal';
-        if (filter === 'mine') return t.status !== 'done' && t.ball === 'me';
+        if (filter === 'mine') return t.status !== 'done' && t.ball !== 'other';
         if (filter === 'soon') {
           const d = formatDue(t.dueDate).days;
           return t.status !== 'done' && (t.priority === 'urgent' || (d !== null && d <= 7));
