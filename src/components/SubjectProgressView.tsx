@@ -79,7 +79,11 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
   }, [subject.id, subject.name]);
 
   useEffect(() => {
-    if (!isSettingsMode) setShowClassForm(false);
+    if (!isSettingsMode) {
+      setShowClassForm(false);
+      setShowUnitEditor(false);
+      setShowSubjectEdit(false);
+    }
   }, [isSettingsMode]);
 
   const subjectUnitPlans = useMemo(
@@ -115,6 +119,7 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#1A73E8]" style={subject.color ? { color: subject.color } : undefined} />
             <span>{subject.name}</span>
+            {isSettingsMode && (
             <button
               type="button"
               onClick={() => setShowSubjectEdit((v) => !v)}
@@ -124,8 +129,9 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
+            )}
           </h2>
-          <div className="flex items-center gap-2">
+          {isSettingsMode && <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowUnitEditor((v) => !v)}
@@ -142,7 +148,7 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
               <Plus className="w-3.5 h-3.5" />
               <span>{showClassForm ? '閉じる' : 'クラスを設定'}</span>
             </button>
-          </div>
+          </div>}
         </div>
 
         <div className="p-3">
@@ -157,14 +163,16 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
                   className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                 >
                   <span>{cls}</span>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveClass(subject.id, cls)}
-                    aria-label={`${cls}を削除`}
-                    className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
+                  {isSettingsMode && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveClass(subject.id, cls)}
+                      aria-label={`${cls}を削除`}
+                      className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
                 </span>
               ))
             )}
