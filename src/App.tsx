@@ -54,7 +54,7 @@ function AuthenticatedWorkspace() {
     localStorage.getItem('infodesk_work_mode') === 'admin' ? 'admin' : 'class'
   );
   const [adminCategory, setAdminCategory] = useState('ALL');
-  const { tasks: staffTasks, addTask, updateTask, moveTask, removeTask } = useStaffTasks();
+  const { tasks: staffTasks, addTask, updateTask, moveTask, setBall, removeTask } = useStaffTasks();
   const { items: inboxItems, addItem: addInboxItem, removeItem: removeInboxItem } = useInbox();
   const desk = useStaffDesk();
   const todayCards = useTodayCards();
@@ -428,6 +428,7 @@ function AuthenticatedWorkspace() {
                 onAdd={addTask}
                 onUpdate={updateTask}
                 onMove={moveTask}
+                onSetBall={setBall}
                 onRemove={removeTask}
               />
             )}
