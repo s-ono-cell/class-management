@@ -21,7 +21,6 @@ export interface StaffTask {
 export const STAFF_STATUSES: { id: StaffTaskStatus; label: string; color: string }[] = [
   { id: 'todo', label: '未着手 (To Do)', color: '#94A3B8' },
   { id: 'doing', label: '進行中 (Doing)', color: '#0EA5E9' },
-  { id: 'review', label: '確認・決裁待ち', color: '#F59E0B' },
   { id: 'done', label: '完了 (Done)', color: '#22C55E' },
 ];
 
