@@ -153,7 +153,7 @@ export const StaffBoard = React.memo(function StaffBoard({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2 lg:flex-1 lg:min-h-0">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 lg:flex-1 lg:min-h-0">
         {STAFF_STATUSES.map((col, colIdx) => {
           const items = visible.filter((t) => t.status === col.id);
           return (
