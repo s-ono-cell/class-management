@@ -87,14 +87,28 @@ export const Header = React.memo(function Header({
       </div>
       <div className="relative w-full h-14 flex items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-5 min-w-0">
-          <h1 className="inline-flex items-center gap-2 text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0">
-            <button type="button" onClick={() => onChangeWorkMode(workMode)} title={workMode === 'admin' ? '校務のトップへ' : '授業のトップへ'} className="inline-flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity">
-            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-md text-white shrink-0 ${workMode === 'admin' ? 'bg-[#EA4335]' : 'bg-[#1A73E8]'}`}>
-              <GraduationCap className="w-4 h-4" />
-            </span>
-            <span>{workMode === 'admin' ? '校務ワークスペース' : '授業ワークスペース'}</span>
-            </button>
-          </h1>
+          {(() => {
+            const adminTitle = workMode === 'admin' && !isTodayActive;
+            const inner = (
+              <>
+                <span className={`inline-flex items-center justify-center w-7 h-7 rounded-md text-white shrink-0 ${adminTitle ? 'bg-[#EA4335]' : 'bg-[#1A73E8]'}`}>
+                  <GraduationCap className="w-4 h-4" />
+                </span>
+                <span>{adminTitle ? '校務ワークスペース' : '授業ワークスペース'}</span>
+              </>
+            );
+            return (
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0">
+                {adminTitle ? (
+                  <span className="inline-flex items-center gap-2">{inner}</span>
+                ) : (
+                  <button type="button" onClick={() => onChangeWorkMode('class')} title="授業のトップへ" className="inline-flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity">
+                    {inner}
+                  </button>
+                )}
+              </h1>
+            );
+          })()}
           <div className="flex rounded-md bg-slate-100 dark:bg-slate-800 p-0.5 text-xs shrink-0" role="tablist" aria-label="モード切替">
             <button
               type="button"
