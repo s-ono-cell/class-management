@@ -141,6 +141,7 @@ function AuthenticatedWorkspace() {
     clearCompletedTodos,
     addSubject,
     updateSubjectIcon,
+    moveSubject,
     updateSubjectColor,
     updateSubjectName,
     addClassToSubject,
@@ -293,6 +294,7 @@ function AuthenticatedWorkspace() {
           progressRecords={progressRecords}
           onAddSubject={addSubject}
           onUpdateSubjectIcon={updateSubjectIcon}
+          onMoveSubject={moveSubject}
           onRemoveSubject={handleRemoveSubject}
           quickLinks={quickLinks}
           onAddQuickLink={addQuickLink}

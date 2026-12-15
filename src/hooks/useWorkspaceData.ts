@@ -1192,6 +1192,27 @@ export function useWorkspaceData() {
     [uid]
   );
 
+  const moveSubject = useCallback(
+    (subjectId: string, dir: -1 | 1) => {
+      if (!uid) return;
+      const i = subjects.findIndex((s) => s.id === subjectId);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= subjects.length) return;
+      const next = [...subjects];
+      [next[i], next[j]] = [next[j], next[i]];
+      const batch = writeBatch(db);
+      next.forEach((s, idx) => {
+        if (s.order !== idx) {
+          batch.update(doc(db, 'users', uid, 'subjects', s.id), { order: idx, updatedAt: serverTimestamp() });
+        }
+      });
+      void batch.commit().catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/subjects`)
+      );
+    },
+    [uid, subjects]
+  );
+
   const updateSubjectName = useCallback(
     (subjectId: string, name: string) => {
       if (!uid) return;
@@ -1473,6 +1494,7 @@ export function useWorkspaceData() {
     clearCompletedTodos,
     addSubject,
     updateSubjectIcon,
+    moveSubject,
     updateSubjectColor,
     updateSubjectName,
     addClassToSubject,
