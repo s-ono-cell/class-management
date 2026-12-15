@@ -11,6 +11,7 @@ interface HeaderProps {
   onToggleDark: () => void;
   isSidebarOpen: boolean;
   isTimetableOpen: boolean;
+  showTimetableToggle: boolean;
   onToggleTimetable: () => void;
   isSettingsMode: boolean;
   onToggleSettingsMode: () => void;
@@ -62,6 +63,7 @@ export const Header = React.memo(function Header({
   onToggleDark,
   isSidebarOpen,
   isTimetableOpen,
+  showTimetableToggle,
   onToggleTimetable,
   isSettingsMode,
   onToggleSettingsMode,
@@ -142,7 +144,7 @@ export const Header = React.memo(function Header({
             </span>
           )}
 
-          {workMode === 'class' && (
+          {workMode === 'class' && showTimetableToggle && (
             <button
               type="button"
               onClick={onToggleTimetable}
