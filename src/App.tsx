@@ -1,3 +1,4 @@
+import { matchSubject } from './lib/secretary';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Header } from './components/Header';
 import { LoginScreen } from './components/LoginScreen';
@@ -179,30 +180,12 @@ function AuthenticatedWorkspace() {
 
   const handleSelectSubjectByName = useCallback(
     (slotSubject: string) => {
-      const trimmed = slotSubject.trim();
-      let bestSubject: SubjectConfig | null = null;
-      let matchedClass = '';
-
-      for (const s of subjects) {
-        if (trimmed === s.name) {
-          bestSubject = s;
-          matchedClass = s.classes[0] ?? '';
-          break;
-        }
-        if (
-          trimmed.startsWith(s.name) &&
-          (!bestSubject || s.name.length > bestSubject.name.length)
-        ) {
-          bestSubject = s;
-          matchedClass = trimmed.slice(s.name.length).trim();
-        }
-      }
-
-      if (bestSubject) {
+      const hit = matchSubject(slotSubject, subjects);
+      if (hit) {
         setActiveNav({
           type: 'subject',
-          subjectId: bestSubject.id,
-          targetClassName: matchedClass,
+          subjectId: hit.sub.id,
+          targetClassName: hit.cls ?? hit.sub.classes[0] ?? '',
         });
       }
     },
