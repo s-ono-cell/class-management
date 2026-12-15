@@ -878,7 +878,14 @@ export const TimetableLauncher = React.memo(function TimetableLauncher({
                       key={slot.id}
                       title={timeLabel}
                       style={isFreeSlot(slot.subject) ? { borderLeftColor: '#F59E0B', borderLeftWidth: 5 } : slotColorStyle(slot.subject)}
+                      onClick={(e) => {
+                        if (isFreeSlot(slot.subject) || !onSelectSubjectByName) return;
+                        if ((e.target as HTMLElement).closest('a,button,input,textarea,select')) return;
+                        onSelectSubjectByName(slot.subject);
+                      }}
                       className={`group/card min-h-[44px] flex flex-col rounded-md border p-1.5 transition-colors ${
+                        isFreeSlot(slot.subject) ? '' : 'cursor-pointer'
+                      } ${
                         isCurrentCellActive
                           ? 'border-[#1A73E8] bg-[#E8F0FE]/90 dark:bg-blue-950/60 dark:border-blue-400 ring-2 ring-[#1A73E8]/25'
                           : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900'

@@ -121,6 +121,11 @@ function resolveSubject(slotName: string, i: SecretaryInput): { sub: SecretaryIn
   return { sub, cls };
 }
 
+/** 時間割のコマ名から教科とクラスを引く（授業進捗への遷移用） */
+export function matchSubject<T extends { name: string; classes: string[] }>(slotName: string, subjects: T[]): { sub: T; cls: string | null } | null {
+  return resolveSubject(slotName, { subjects } as unknown as SecretaryInput) as { sub: T; cls: string | null } | null;
+}
+
 /** 科目の「最近の記録」と「次の計画」を文章にする */
 function lessonLines(slotName: string, i: SecretaryInput, cfg: SecretaryConfig): string[] {
   const hit = resolveSubject(slotName, i);
