@@ -119,17 +119,6 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#1A73E8]" style={subject.color ? { color: subject.color } : undefined} />
             <span>{subject.name}</span>
-            {isSettingsMode && (
-            <button
-              type="button"
-              onClick={() => setShowSubjectEdit((v) => !v)}
-              aria-label="教科名・色を編集"
-              title="教科名・色を編集"
-              className="text-slate-400 hover:text-blue-600 cursor-pointer"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-            )}
           </h2>
           {isSettingsMode && <div className="flex items-center gap-2">
             <button
@@ -178,7 +167,7 @@ export const SubjectProgressView = React.memo(function SubjectProgressView({
             )}
           </div>
 
-          {showSubjectEdit && (
+          {isSettingsMode && (
             <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">教科名</label>

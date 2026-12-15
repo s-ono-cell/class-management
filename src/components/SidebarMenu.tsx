@@ -45,6 +45,7 @@ interface SidebarMenuProps {
   progressRecords: SubjectProgressRecord[];
   onAddSubject: (name: string, classesText: string, icon?: string) => string | null;
   onUpdateSubjectIcon: (subjectId: string, icon: string) => void;
+  onMoveSubject: (subjectId: string, dir: -1 | 1) => void;
   onRemoveSubject: (subjectId: string) => void;
   quickLinks: QuickLink[];
   onAddQuickLink: (label: string, url: string, icon?: string) => void;
@@ -297,6 +298,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   progressRecords,
   onAddSubject,
   onUpdateSubjectIcon,
+  onMoveSubject,
   onRemoveSubject,
   quickLinks,
   onAddQuickLink,
@@ -469,7 +471,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
             )
           ) : (
             <ul className="space-y-1">
-              {subjects.map((subject) => {
+              {subjects.map((subject, subjIdx) => {
                 const isSelected =
                   activeNav.type === 'subject' && activeNav.subjectId === subject.id;
                 const recordCount = progressRecords.filter(
@@ -559,6 +561,17 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                           </>
                         )}
                       </button>
+
+                      {!isCollapsed && isSettingsMode && (
+                        <span className="flex flex-col shrink-0">
+                          <button type="button" disabled={subjIdx === 0} onClick={() => onMoveSubject(subject.id, -1)} aria-label={`${subject.name}を上へ`} className="p-0.5 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-20 cursor-pointer">
+                            <ChevronUp className="w-3 h-3" />
+                          </button>
+                          <button type="button" disabled={subjIdx === subjects.length - 1} onClick={() => onMoveSubject(subject.id, 1)} aria-label={`${subject.name}を下へ`} className="p-0.5 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-20 cursor-pointer">
+                            <ChevronDown className="w-3 h-3" />
+                          </button>
+                        </span>
+                      )}
 
                       {!isCollapsed && isSettingsMode && (
                         <button
