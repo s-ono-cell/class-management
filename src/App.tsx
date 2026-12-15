@@ -257,6 +257,7 @@ function AuthenticatedWorkspace() {
         onToggleDark={toggleDarkMode}
         isSidebarOpen={isSidebarOpen}
         isTimetableOpen={isTimetableOpen}
+        showTimetableToggle={isWorkspaceActive && !isAdmin}
         onToggleTimetable={toggleTimetable}
         isSettingsMode={isSettingsMode}
         onToggleSettingsMode={toggleSettingsMode}
