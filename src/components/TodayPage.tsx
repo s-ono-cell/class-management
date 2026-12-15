@@ -5,20 +5,17 @@ import type { InboxItem } from '../hooks/useInbox';
 import type { StaffTask } from '../types/admin';
 import { periodLabel, type BellSchedule, type SubjectConfig, type SubjectProgressRecord, type TimetableSlot, type UnitPlanItem, type Weekday } from '../types/workspace';
 import { FaviconImg } from './SidebarMenu';
-import { SecretaryCard } from './SecretaryCard';
-import type { SecretaryInput } from '../lib/secretary';
 import type { Goal, UserState } from '../hooks/useUserState';
 import { TodayCardsManager } from './TodayCardsManager';
 import { fillDate, isCardVisible, type TodayCard, type TodayCardInput } from '../hooks/useTodayCards';
 
-type BlockId = 'secretary' | 'goals' | 'cards' | 'timeline' | 'tasks' | 'inbox';
+type BlockId = 'goals' | 'cards' | 'timeline' | 'tasks' | 'inbox';
 interface BlockPref {
   id: BlockId;
   hidden: boolean;
 }
 
 const BLOCK_LABEL: Record<BlockId, string> = {
-  secretary: '秘書（今日のブリーフ）',
   goals: '今日のゴール',
   cards: '定型作業（やること＋直リンク）',
   timeline: '今日の流れ（授業＋予定）',
@@ -133,19 +130,6 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const visibleCards = useMemo(() => cards.filter((c) => isCardVisible(c, now)), [cards, todayKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const secretaryInput: SecretaryInput = {
-    now,
-    slots: lessons,
-    bell,
-    subjects,
-    unitPlans,
-    progressRecords,
-    cards: visibleCards.map((c) => ({ title: c.title, linkLabels: c.links.map((l) => l.label) })),
-    events: todaysEvents.map((e) => ({ allDay: e.allDay, start: e.start, end: e.end, title: e.title })),
-    tasks: dueTasks,
-    todayKey,
-    inboxCount: inboxItems.length,
-  };
 
   // ゴールの候補: 期限が近い校務（期限切れ・今日・明日…の順）→ 今日の定型作業。アプリ内のデータから、その場で作る
   const goalCandidates = useMemo(() => {
@@ -403,16 +387,11 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
           <h2 className="text-2xl whitespace-nowrap font-black tracking-tight leading-none text-slate-900 dark:text-slate-50">{dateNum}</h2>
           <p className="mt-1 text-base font-medium text-slate-500 dark:text-slate-400">{dow}</p>
         </header>
-        {shown('secretary') && (
-          <div className="lg:col-start-2 lg:col-span-2 lg:row-start-1">
-            <SecretaryCard input={secretaryInput} ready={!cal.loading && workspaceLoaded} isSettingsMode={isSettingsMode} />
-          </div>
-        )}
-        {shown('goals') && <div className="lg:col-start-2 lg:row-start-2 [&>section]:h-full">{goalsPanel}</div>}
-        {shown('timeline') && <div className="lg:col-start-3 lg:row-start-2 [&>section]:h-full">{timelinePanel}</div>}
-        {shown('cards') && <div className="lg:col-start-2 lg:row-start-3">{cardsPanel}</div>}
+        {shown('goals') && <div className="lg:col-start-2 lg:row-start-1 [&>section]:h-full">{goalsPanel}</div>}
+        {shown('timeline') && <div className="lg:col-start-3 lg:row-start-1 [&>section]:h-full">{timelinePanel}</div>}
+        {shown('cards') && <div className="lg:col-start-2 lg:row-start-2">{cardsPanel}</div>}
         {(shown('tasks') || shown('inbox')) && (
-          <div className="lg:col-start-3 lg:row-start-3 space-y-3">
+          <div className="lg:col-start-3 lg:row-start-2 space-y-3">
             {shown('tasks') && tasksPanel}
             {shown('inbox') && inboxPanel}
           </div>

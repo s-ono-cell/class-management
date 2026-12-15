@@ -1,4 +1,4 @@
-import { matchSubject } from './lib/secretary';
+import { matchSubject } from './lib/subjectMatch';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Header } from './components/Header';
 import { LoginScreen } from './components/LoginScreen';
