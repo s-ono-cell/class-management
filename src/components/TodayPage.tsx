@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ExternalLink, Eye, EyeOff } from 'lucide-react';
+import { AlarmClock, Check, ClipboardCheck, ExternalLink, Eye, EyeOff, Inbox, Route, Target } from 'lucide-react';
 import { useGoogleCalendar } from '../hooks/useGoogleCalendar';
 import type { InboxItem } from '../hooks/useInbox';
 import type { StaffTask } from '../types/admin';
@@ -39,9 +39,10 @@ const TONES = {
   red: ['text-red-600 dark:text-red-400', 'bg-red-300 dark:bg-red-800'],
   amber: ['text-amber-600 dark:text-amber-400', 'bg-amber-300 dark:bg-amber-800'],
 } as const;
-function H({ children, tone }: { children: React.ReactNode; tone: keyof typeof TONES }) {
+function H({ children, tone, icon: Icon }: { children: React.ReactNode; tone: keyof typeof TONES; icon: React.ComponentType<{ className?: string }> }) {
   return (
     <h3 className={`mb-2 flex items-center gap-2 text-sm font-bold tracking-wide ${TONES[tone][0]}`}>
+      <Icon className="w-4 h-4 shrink-0" />
       {children}
       <span className={`h-0.5 flex-1 rounded ${TONES[tone][1]}`} />
     </h3>
@@ -190,7 +191,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const goalsPanel = (
     <section className={BOX}>
-      <H tone="rose">今日のゴール</H>
+      <H tone="rose" icon={Target}>今日のゴール</H>
       <ul className="space-y-1.5">
         {goals.map((g, i) => (
           <li key={i} className="flex items-center gap-3">
@@ -233,7 +234,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const cardsPanel = (
     <section className={BOX}>
-      <H tone="emerald">定型作業</H>
+      <H tone="emerald" icon={ClipboardCheck}>定型作業</H>
       {visibleCards.length === 0 ? (
         <Muted>今日の定型作業はありません</Muted>
       ) : (
@@ -271,7 +272,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const timelinePanel = (
     <section className={BOX}>
-      <H tone="blue">今日の流れ</H>
+      <H tone="blue" icon={Route}>今日の流れ</H>
       {!cal.connected && timeline.length === 0 ? (
         <button type="button" onClick={onOpenCalendar} className="text-base text-blue-700 dark:text-blue-300 hover:underline cursor-pointer">
           カレンダーに接続すると、予定もここに並びます
@@ -315,7 +316,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const tasksPanel = (
     <section className={BOX}>
-      <H tone="red">校務の期限</H>
+      <H tone="red" icon={AlarmClock}>校務の期限</H>
       {dueTasks.length === 0 ? (
         <Muted>3日以内の期限はありません</Muted>
       ) : (
@@ -341,7 +342,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
 
   const inboxPanel = (
     <section className={BOX}>
-      <H tone="amber">{inboxItems.length > 0 ? `あとで受信箱（${inboxItems.length}）` : 'あとで受信箱'}</H>
+      <H tone="amber" icon={Inbox}>{inboxItems.length > 0 ? `あとで受信箱（${inboxItems.length}）` : 'あとで受信箱'}</H>
       {inboxItems.length === 0 ? (
         <Muted>空です</Muted>
       ) : (
@@ -387,15 +388,11 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
           <h2 className="text-2xl whitespace-nowrap font-black tracking-tight leading-none text-slate-900 dark:text-slate-50">{dateNum}</h2>
           <p className="mt-1 text-base font-medium text-slate-500 dark:text-slate-400">{dow}</p>
         </header>
-        {shown('goals') && <div className="lg:col-start-2 lg:row-start-1 [&>section]:h-full">{goalsPanel}</div>}
-        {shown('timeline') && <div className="lg:col-start-3 lg:row-start-1 [&>section]:h-full">{timelinePanel}</div>}
-        {shown('cards') && <div className="lg:col-start-2 lg:row-start-2">{cardsPanel}</div>}
-        {(shown('tasks') || shown('inbox')) && (
-          <div className="lg:col-start-3 lg:row-start-2 space-y-3">
-            {shown('tasks') && tasksPanel}
-            {shown('inbox') && inboxPanel}
-          </div>
-        )}
+        {shown('goals') && <div className="lg:col-start-2 lg:row-start-2 [&>section]:h-full">{goalsPanel}</div>}
+        {shown('timeline') && <div className="lg:col-start-3 lg:row-start-2 [&>section]:h-full">{timelinePanel}</div>}
+        {shown('cards') && <div className="lg:col-start-2 lg:row-start-3">{cardsPanel}</div>}
+        {shown('inbox') && <div className="lg:col-start-2 lg:col-span-2 lg:row-start-1">{inboxPanel}</div>}
+        {shown('tasks') && <div className="lg:col-start-3 lg:row-start-3">{tasksPanel}</div>}
       </div>
     </div>
   );
