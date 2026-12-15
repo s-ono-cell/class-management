@@ -103,7 +103,7 @@ export function useWorkspaceData() {
   );
   const [activeScheduleId, setActiveScheduleId] = useState<string>('sched-normal');
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
-  // 時間割・科目・進捗・単元計画の最初の読み込みが済んだか（秘書が、読み込み前の空データで要約しないため）
+  // 時間割・科目・進捗・単元計画の最初の読み込みが済んだか
   const [loadedParts, setLoadedParts] = useState<Record<string, boolean>>({});
   const markLoaded = (k: string) => setLoadedParts((p) => (p[k] ? p : { ...p, [k]: true }));
   const [seeded, setSeeded] = useState<boolean>(true);
