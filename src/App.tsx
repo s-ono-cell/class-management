@@ -464,6 +464,7 @@ function AuthenticatedWorkspace() {
                 activeScheduleId={activeScheduleId}
                 staffTasks={staffTasks}
                 inboxItems={inboxItems}
+                onDoneInbox={removeInboxItem}
                 subjects={subjects}
                 unitPlans={unitPlans}
                 progressRecords={progressRecords}
