@@ -178,7 +178,8 @@ service cloud.firestore {
 
     function isValidInboxItem(data, userId) {
       return data.keys().hasAll(['ownerId', 'text', 'from', 'createdAt'])
-        && data.keys().hasOnly(['ownerId', 'text', 'from', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'text', 'from', 'createdAt', 'done'])
+        && (!('done' in data) || data.done is bool)
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
@@ -609,7 +610,10 @@ service cloud.firestore {
           && isValidId(itemId)
           && isValidInboxItem(incoming(), userId)
           && incoming().createdAt == request.time;
-        allow update: if false;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(itemId)
+          && isValidInboxItem(incoming(), userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['done']);
         allow delete: if isVerifiedOwner(userId) && isValidId(itemId);
       }
 

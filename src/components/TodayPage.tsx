@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlarmClock, Check, ClipboardCheck, ExternalLink, Eye, EyeOff, Inbox, Route, Target } from 'lucide-react';
+import { AlarmClock, Check, ClipboardCheck, ExternalLink, Eye, EyeOff, Inbox, Route, Target, Trash2 } from 'lucide-react';
 import { useGoogleCalendar } from '../hooks/useGoogleCalendar';
 import type { InboxItem } from '../hooks/useInbox';
 import type { StaffTask } from '../types/admin';
@@ -72,7 +72,8 @@ interface Props {
   activeScheduleId: string;
   staffTasks: StaffTask[];
   inboxItems: InboxItem[];
-  onDoneInbox: (id: string) => void;
+  onSetInboxDone: (id: string, done: boolean) => void;
+  onClearInboxDone: () => void;
   subjects: SubjectConfig[];
   unitPlans: UnitPlanItem[];
   progressRecords: SubjectProgressRecord[];
@@ -88,10 +89,11 @@ interface Props {
   onOpenSubjectByName: (name: string) => void;
 }
 
-export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, onDoneInbox, subjects, unitPlans, progressRecords, cards, workspaceLoaded, userState, onUpdateUserState, onSaveCard, onRemoveCard, onMoveCard, onSetCardDone, onOpenCalendar, onOpenSubjectByName }: Props) {
+export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeScheduleId, staffTasks, inboxItems, onSetInboxDone, onClearInboxDone, subjects, unitPlans, progressRecords, cards, workspaceLoaded, userState, onUpdateUserState, onSaveCard, onRemoveCard, onMoveCard, onSetCardDone, onOpenCalendar, onOpenSubjectByName }: Props) {
   const now = new Date();
   const todayKey = ymd(now);
   // ゴール・非表示の項目は、クラウド（Firestore）に保存して端末間で共有する
+  const [hideInboxDone, setHideInboxDone] = useState(false);
   const hidden = userState.hiddenBlocks;
   const blocks: BlockPref[] = DEFAULT_BLOCKS.map((b) => ({ id: b.id, hidden: hidden.includes(b.id) }));
   const goals: Goal[] = useMemo(() => {
@@ -341,26 +343,46 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
     </section>
   );
 
+  const inboxOpen = inboxItems.filter((i) => !i.done).length;
+  const inboxDoneCount = inboxItems.length - inboxOpen;
+  const inboxShown = hideInboxDone ? inboxItems.filter((i) => !i.done) : inboxItems;
   const inboxPanel = (
     <section className={BOX}>
-      <H tone="amber" icon={Inbox}>{inboxItems.length > 0 ? `あとで受信箱（${inboxItems.length}）` : 'あとで受信箱'}</H>
-      {inboxItems.length === 0 ? (
-        <Muted>空です</Muted>
+      <H tone="amber" icon={Inbox}>{inboxOpen > 0 ? `あとで受信箱（${inboxOpen}）` : 'あとで受信箱'}</H>
+      {inboxDoneCount > 0 && (
+        <div className="-mt-1 mb-1.5 flex items-center justify-end gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" checked={hideInboxDone} onChange={(e) => setHideInboxDone(e.target.checked)} className="rounded border-slate-300" />
+            <span>未完了のみ</span>
+          </label>
+          <button
+            type="button"
+            onClick={() => { if (window.confirm(`済みの${inboxDoneCount}件を削除しますか？`)) onClearInboxDone(); }}
+            className="inline-flex items-center gap-1 hover:text-rose-600 cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />済みを削除（{inboxDoneCount}）
+          </button>
+        </div>
+      )}
+      {inboxShown.length === 0 ? (
+        <Muted>{inboxItems.length === 0 ? '空です' : '未完了はありません'}</Muted>
       ) : (
         <ul>
-          {inboxItems.map((i) => (
-            <li key={i.id} className="group grid grid-cols-[1.5rem_3.75rem_minmax(0,1fr)] items-center gap-x-2 py-1">
+          {inboxShown.map((i) => (
+            <li key={i.id} className="grid grid-cols-[1.5rem_3.75rem_minmax(0,1fr)] items-center gap-x-2 py-1">
               <button
                 type="button"
-                onClick={() => onDoneInbox(i.id)}
-                aria-label={`「${i.text}」を済みにして消す`}
-                title="済み（消す）"
-                className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-slate-300 dark:border-slate-600 text-transparent hover:border-emerald-500 hover:text-emerald-500 cursor-pointer"
+                onClick={() => onSetInboxDone(i.id, !i.done)}
+                aria-label={i.done ? `「${i.text}」を未完了に戻す` : `「${i.text}」を済みにする`}
+                title={i.done ? '未完了に戻す' : '済みにする'}
+                className={`flex h-5 w-5 items-center justify-center rounded-full border-2 cursor-pointer ${
+                  i.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 text-transparent hover:border-emerald-500 hover:text-emerald-500'
+                }`}
               >
                 <Check className="h-3 w-3" />
               </button>
               <span className="truncate text-xs text-slate-400" title={i.from}>{i.from}</span>
-              <span className="truncate text-base text-slate-800 dark:text-slate-100" title={i.text}>{i.text}</span>
+              <span className={`truncate text-base ${i.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'}`} title={i.text}>{i.text}</span>
             </li>
           ))}
         </ul>

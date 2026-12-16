@@ -3,6 +3,8 @@ import {
   Timestamp,
   collection,
   deleteDoc,
+  updateDoc,
+  writeBatch,
   doc,
   limit,
   onSnapshot,
@@ -20,6 +22,7 @@ export interface InboxItem {
   text: string;
   from: string;
   createdAt: number;
+  done: boolean;
 }
 
 export function useInbox() {
@@ -44,6 +47,7 @@ export function useInbox() {
                 id: d.id,
                 text: String(x.text ?? ''),
                 from: String(x.from ?? ''),
+                done: x.done === true,
                 createdAt: x.createdAt instanceof Timestamp ? x.createdAt.toMillis() : Number(x.createdAt) || Date.now(),
               } as InboxItem;
             })
@@ -81,5 +85,27 @@ export function useInbox() {
     [uid]
   );
 
-  return { items, addItem, removeItem };
+  const setDone = useCallback(
+    (id: string, done: boolean) => {
+      if (!uid) return;
+      const path = `users/${uid}/inboxItems/${id}`;
+      void updateDoc(doc(db, 'users', uid, 'inboxItems', id), { done }).catch((err) =>
+        handleFirestoreError(err, OperationType.UPDATE, path)
+      );
+    },
+    [uid]
+  );
+
+  const clearDone = useCallback(() => {
+    if (!uid) return;
+    const targets = items.filter((i) => i.done);
+    if (targets.length === 0) return;
+    const batch = writeBatch(db);
+    targets.forEach((i) => batch.delete(doc(db, 'users', uid, 'inboxItems', i.id)));
+    void batch.commit().catch((err) =>
+      handleFirestoreError(err, OperationType.DELETE, `users/${uid}/inboxItems`)
+    );
+  }, [uid, items]);
+
+  return { items, addItem, removeItem, setDone, clearDone };
 }
