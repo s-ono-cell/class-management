@@ -122,7 +122,8 @@ service cloud.firestore {
 
     function isValidTimetableSlot(data, userId) {
       return data.keys().hasAll(['ownerId', 'day', 'period', 'subject', 'links', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'day', 'period', 'subject', 'links', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'day', 'period', 'subject', 'links', 'fy', 'createdAt', 'updatedAt'])
+        && (!('fy' in data) || (data.fy is int && data.fy >= 2000 && data.fy <= 2200))
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && data.day is string && data.day.size() == 1 && data.day in ['月', '火', '水', '木', '金']
@@ -135,7 +136,8 @@ service cloud.firestore {
 
     function isValidBellSchedule(data, userId) {
       return data.keys().hasAll(['ownerId', 'name', 'periods', 'order', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'periods', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'periods', 'fy', 'order', 'createdAt', 'updatedAt'])
+        && (!('fy' in data) || (data.fy is int && data.fy >= 2000 && data.fy <= 2200))
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
@@ -258,7 +260,8 @@ service cloud.firestore {
 
     function isValidSubject(data, userId) {
       return data.keys().hasAll(['ownerId', 'name', 'classes', 'order', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'name', 'classes', 'icon', 'color', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'classes', 'icon', 'color', 'fy', 'order', 'createdAt', 'updatedAt'])
+        && (!('fy' in data) || (data.fy is int && data.fy >= 2000 && data.fy <= 2200))
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
@@ -272,7 +275,8 @@ service cloud.firestore {
 
     function isValidProgressRecord(data, userId) {
       return data.keys().hasAll(['ownerId', 'subjectId', 'date', 'className', 'lessonNo', 'unit', 'status', 'note', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'subjectId', 'date', 'className', 'lessonNo', 'unit', 'status', 'note', 'nextAim', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'subjectId', 'date', 'className', 'lessonNo', 'unit', 'status', 'note', 'nextAim', 'fy', 'createdAt', 'updatedAt'])
+        && (!('fy' in data) || (data.fy is int && data.fy >= 2000 && data.fy <= 2200))
         && (!('nextAim' in data) || (data.nextAim is string && data.nextAim.size() <= 500))
         && data.ownerId == userId
         && isValidId(data.ownerId)
@@ -289,7 +293,8 @@ service cloud.firestore {
 
     function isValidUnitPlan(data, userId) {
       return data.keys().hasAll(['ownerId', 'subjectId', 'order', 'lessonNo', 'unit', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'subjectId', 'order', 'lessonNo', 'unit', 'hours', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'subjectId', 'order', 'lessonNo', 'unit', 'hours', 'description', 'fy', 'createdAt', 'updatedAt'])
+        && (!('fy' in data) || (data.fy is int && data.fy >= 2000 && data.fy <= 2200))
         && data.ownerId == userId
         && isValidId(data.ownerId)
         && isValidId(data.subjectId)

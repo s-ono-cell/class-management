@@ -58,6 +58,8 @@ export const PROGRESS_STATUS_META: Record<
 };
 
 export interface SubjectConfig {
+  /** 年度（4月始まり）。未設定は旧データ */
+  fy?: number;
   id: string;
   name: string;
   classes: string[];
@@ -67,6 +69,8 @@ export interface SubjectConfig {
 }
 
 export interface SubjectProgressRecord {
+  /** 年度（4月始まり）。未設定は旧データ */
+  fy?: number;
   id: string;
   subjectId: string;
   date: string;
@@ -94,6 +98,8 @@ export interface TimetableLink {
 }
 
 export interface TimetableSlot {
+  /** 年度（4月始まり）。未設定は旧データ */
+  fy?: number;
   id: string;
   day: Weekday;
   period: number;
@@ -146,6 +152,8 @@ export interface PeriodTimeRange {
 }
 
 export interface BellSchedule {
+  /** 年度（4月始まり）。未設定は旧データ */
+  fy?: number;
   id: string;
   name: string;
   periods: PeriodTimeRange[];
@@ -287,6 +295,8 @@ export function normalizeBellSchedule(raw: Partial<BellSchedule>): BellSchedule 
 }
 
 export interface UnitPlanItem {
+  /** 年度（4月始まり）。未設定は旧データ */
+  fy?: number;
   id: string;
   subjectId: string;
   order: number;
