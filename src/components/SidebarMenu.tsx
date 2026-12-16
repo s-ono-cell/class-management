@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
+import { Archive,
   ChevronDown,
   ChevronLeft,
   ChevronUp,
@@ -29,6 +29,7 @@ export type ActiveNavTarget =
   | { type: 'timer' }
   | { type: 'calendar' }
   | { type: 'announce' }
+  | { type: 'archive' }
   | { type: 'today' };
 
 interface SidebarMenuProps {
@@ -41,6 +42,7 @@ interface SidebarMenuProps {
   onSelectTimer: () => void;
   onSelectCalendar: () => void;
   onSelectAnnounce: () => void;
+  onSelectArchive: () => void;
   subjects: SubjectConfig[];
   progressRecords: SubjectProgressRecord[];
   onAddSubject: (name: string, classesText: string, icon?: string) => string | null;
@@ -294,6 +296,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
   onSelectTimer,
   onSelectCalendar,
   onSelectAnnounce,
+  onSelectArchive,
   subjects,
   progressRecords,
   onAddSubject,
@@ -390,7 +393,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
             className={`w-full flex items-center text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
               isCollapsed ? 'justify-center px-0 py-1.5' : 'gap-2 px-2.5 py-1.5'
             } ${
-              (isAdmin ? activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && adminView === 'board' && adminCategory === 'ALL' : activeNav.type === 'workspace')
+              (isAdmin ? activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && activeNav.type !== 'archive' && adminView === 'board' && adminCategory === 'ALL' : activeNav.type === 'workspace')
                 ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
                 : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
@@ -614,10 +617,10 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                 <button
                   type="button"
                   onClick={() => onSelectAdminCategory?.('ALL')}
-                  aria-pressed={activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && adminView === 'board' && adminCategory === 'ALL'}
+                  aria-pressed={activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && activeNav.type !== 'archive' && adminView === 'board' && adminCategory === 'ALL'}
                   title="すべてのカテゴリのタスクを表示"
                   className={`px-2 py-0.5 text-[11px] font-medium rounded cursor-pointer ${
-                    activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && adminView === 'board' && adminCategory === 'ALL'
+                    activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && activeNav.type !== 'archive' && adminView === 'board' && adminCategory === 'ALL'
                       ? 'bg-[#EA4335] text-white'
                       : 'text-[#C5221F] dark:text-red-200 hover:bg-white/70 dark:hover:bg-slate-800'
                   }`}
@@ -652,7 +655,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                     />
                   ))
                 : categories.map((c) => {
-                const selected = activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && adminView === 'board' && adminCategory === c.name;
+                const selected = activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && activeNav.type !== 'archive' && adminView === 'board' && adminCategory === c.name;
                 return (
                   <li key={c.id}>
                     <button
@@ -687,7 +690,7 @@ export const SidebarMenu = React.memo(function SidebarMenu({
                     onClick={() => onSelectAdminView?.(v)}
                     title={label}
                     className={`w-full flex items-center text-xs rounded-md transition-colors cursor-pointer ${isCollapsed ? 'justify-center py-1.5' : 'gap-2 px-2.5 py-1.5 text-left'} ${
-                      activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && adminView === v
+                      activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && activeNav.type !== 'archive' && adminView === v
                         ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
                         : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
@@ -970,6 +973,22 @@ export const SidebarMenu = React.memo(function SidebarMenu({
           >
             <Megaphone className="w-4 h-4 shrink-0" />
             {!isCollapsed && <span>お知らせ予約</span>}
+          </button>
+          <button
+            type="button"
+            onClick={onSelectArchive}
+            title="アーカイブ"
+            aria-label="アーカイブ"
+            className={`w-full flex items-center text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+              isCollapsed ? 'justify-center px-0 py-1.5' : 'gap-2 px-2.5 py-1.5'
+            } ${
+              activeNav.type === 'archive'
+                ? 'bg-[#E8F0FE] text-[#1967D2] dark:bg-blue-950/70 dark:text-blue-300'
+                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Archive className="w-4 h-4 shrink-0" />
+            {!isCollapsed && <span>アーカイブ</span>}
           </button>
           <button
             type="button"

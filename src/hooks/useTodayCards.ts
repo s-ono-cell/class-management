@@ -1,3 +1,4 @@
+import { archiveEntries } from '../lib/archive';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Timestamp,
@@ -141,12 +142,18 @@ export function useTodayCards() {
   const setDone = useCallback(
     (id: string, done: boolean) => {
       if (!uid) return;
+      const c = cards.find((x) => x.id === id);
+      if (done && c) {
+        const day = ymd(new Date());
+        // 完了の履歴を残す（同じ日に付け外しても1件）
+        archiveEntries(uid, [{ kind: 'card', text: c.title, meta: c.once ? '期間内1回' : '毎日', done: true, itemAt: day, id: `card-${id}-${day}` }]);
+      }
       void updateDoc(doc(db, 'users', uid, 'todayCards', id), {
         doneDate: done ? ymd(new Date()) : '',
         updatedAt: serverTimestamp(),
       }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `users/${uid}/todayCards/${id}`));
     },
-    [uid]
+    [uid, cards]
   );
 
   const removeCard = useCallback(

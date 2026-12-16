@@ -1,5 +1,6 @@
 import { matchSubject } from './lib/subjectMatch';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArchivePage } from './components/ArchivePage';
 import { Header } from './components/Header';
 import { LoginScreen } from './components/LoginScreen';
 import { MemoPane } from './components/MemoPane';
@@ -202,6 +203,9 @@ function AuthenticatedWorkspace() {
   const handleSelectAnnounce = useCallback(() => {
     setActiveNav({ type: 'announce' });
   }, []);
+  const handleSelectArchive = useCallback(() => {
+    setActiveNav({ type: 'archive' });
+  }, []);
   const handleSelectToday = useCallback(() => {
     setActiveNav({ type: 'today' });
   }, []);
@@ -223,7 +227,7 @@ function AuthenticatedWorkspace() {
     return subjects.find((s) => s.id === activeNav.subjectId) ?? null;
   }, [activeNav, subjects]);
 
-  const isMainView = activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce';
+  const isMainView = activeNav.type !== 'timer' && activeNav.type !== 'calendar' && activeNav.type !== 'today' && activeNav.type !== 'announce' && activeNav.type !== 'archive';
   const isWorkspaceActive =
     activeNav.type === 'workspace' || (activeNav.type === 'subject' && !selectedSubject);
 
@@ -276,6 +280,7 @@ function AuthenticatedWorkspace() {
           onSelectTimer={handleSelectTimer}
           onSelectCalendar={handleSelectCalendar}
           onSelectAnnounce={handleSelectAnnounce}
+          onSelectArchive={handleSelectArchive}
           subjects={subjects}
           progressRecords={progressRecords}
           onAddSubject={addSubject}
@@ -457,6 +462,7 @@ function AuthenticatedWorkspace() {
             )}
 
             {activeNav.type === 'calendar' && <CalendarPage isSettingsMode={isSettingsMode} />}
+            {activeNav.type === 'archive' && <ArchivePage />}
             {activeNav.type === 'announce' && <ClassroomAnnouncePage templates={userState.state.templates} templatesLoaded={userState.loaded} onChangeTemplates={(t) => userState.update({ templates: t })} />}
             {activeNav.type === 'today' && (
               <TodayPage
