@@ -1,3 +1,5 @@
+import { archiveEntries, ymdOf } from '../lib/archive';
+import { STAFF_STATUSES } from '../types/admin';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Timestamp,
@@ -154,12 +156,23 @@ export function useStaffTasks() {
   const removeTask = useCallback(
     (id: string) => {
       if (!uid) return;
+      const t = tasks.find((x) => x.id === id);
+      if (t) {
+        const st = STAFF_STATUSES.find((x) => x.id === t.status)?.label ?? t.status;
+        archiveEntries(uid, [{
+          kind: 'task',
+          text: t.title,
+          meta: [t.category, st, t.dueDate ? `期限${t.dueDate}` : '', t.priority !== 'normal' ? t.priority : '', t.note].filter(Boolean).join('｜'),
+          done: t.status === 'done',
+          itemAt: ymdOf(t.createdAt),
+        }]);
+      }
       const path = `users/${uid}/staffTasks/${id}`;
       void deleteDoc(doc(db, 'users', uid, 'staffTasks', id)).catch((err) =>
         handleFirestoreError(err, OperationType.DELETE, path)
       );
     },
-    [uid]
+    [uid, tasks]
   );
 
   return { tasks, addTask, updateTask, moveTask, setBall, removeTask };

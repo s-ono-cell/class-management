@@ -1,3 +1,4 @@
+import { archiveEntries, ymdOf } from '../lib/archive';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Timestamp,
@@ -77,12 +78,14 @@ export function useInbox() {
   const removeItem = useCallback(
     (id: string) => {
       if (!uid) return;
+      const it = items.find((x) => x.id === id);
+      if (it) archiveEntries(uid, [{ kind: 'inbox', text: it.text, meta: it.from, done: it.done, itemAt: ymdOf(it.createdAt) }]);
       const path = `users/${uid}/inboxItems/${id}`;
       void deleteDoc(doc(db, 'users', uid, 'inboxItems', id)).catch((err) =>
         handleFirestoreError(err, OperationType.DELETE, path)
       );
     },
-    [uid]
+    [uid, items]
   );
 
   const setDone = useCallback(
@@ -100,6 +103,7 @@ export function useInbox() {
     if (!uid) return;
     const targets = items.filter((i) => i.done);
     if (targets.length === 0) return;
+    archiveEntries(uid, targets.map((i) => ({ kind: 'inbox' as const, text: i.text, meta: i.from, done: true, itemAt: ymdOf(i.createdAt) })));
     const batch = writeBatch(db);
     targets.forEach((i) => batch.delete(doc(db, 'users', uid, 'inboxItems', i.id)));
     void batch.commit().catch((err) =>

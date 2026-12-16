@@ -617,6 +617,27 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId) && isValidId(itemId);
       }
 
+      match /archive/{archId} {
+        function validArchive(data) {
+          return data.keys().hasOnly(['ownerId', 'kind', 'text', 'meta', 'done', 'itemAt', 'fy', 'archivedAt'])
+            && data.keys().hasAll(['ownerId', 'kind', 'text', 'meta', 'done', 'itemAt', 'fy', 'archivedAt'])
+            && data.ownerId == userId
+            && data.kind in ['inbox', 'task', 'todo', 'card']
+            && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
+            && data.meta is string && data.meta.size() <= 400
+            && data.done is bool
+            && data.itemAt is string && data.itemAt.size() == 10
+            && data.fy is int && data.fy >= 2000 && data.fy <= 2200
+            && data.archivedAt is timestamp;
+        }
+        allow get: if isVerifiedOwner(userId) && isValidId(archId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) && isValidId(archId) && validArchive(incoming());
+        allow update: if isVerifiedOwner(userId) && isValidId(archId) && validArchive(incoming())
+          && incoming().ownerId == existing().ownerId;
+        allow delete: if isVerifiedOwner(userId) && isValidId(archId);
+      }
+
       match /staffRecurring/{recId} {
         allow get: if isVerifiedOwner(userId) && isValidId(recId);
         allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;

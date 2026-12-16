@@ -1,3 +1,4 @@
+import { archiveEntries, ymdOf } from '../lib/archive';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Timestamp,
@@ -1118,18 +1119,21 @@ export function useWorkspaceData() {
   const removeTodo = useCallback(
     (id: string) => {
       if (!uid) return;
+      const t = todos.find((x) => x.id === id);
+      if (t) archiveEntries(uid, [{ kind: 'todo', text: t.text, meta: t.category, done: t.done, itemAt: ymdOf(t.createdAt) }]);
       const path = `users/${uid}/todos/${id}`;
       void deleteDoc(doc(db, 'users', uid, 'todos', id)).catch((err) =>
         handleFirestoreError(err, OperationType.DELETE, path)
       );
     },
-    [uid]
+    [uid, todos]
   );
 
   const clearCompletedTodos = useCallback(() => {
     if (!uid) return;
     const completed = todos.filter((t) => t.done);
     if (completed.length === 0) return;
+    archiveEntries(uid, completed.map((t) => ({ kind: 'todo' as const, text: t.text, meta: t.category, done: true, itemAt: ymdOf(t.createdAt) })));
     const batch = writeBatch(db);
     completed.forEach((t) => {
       batch.delete(doc(db, 'users', uid, 'todos', t.id));
