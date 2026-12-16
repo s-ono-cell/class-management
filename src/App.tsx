@@ -257,10 +257,11 @@ function AuthenticatedWorkspace() {
       />
 
       <InboxBar
-        items={inboxItems}
+        items={inboxAll}
         categories={categories}
         onAdd={addInboxItem}
-        onDone={removeInboxItem}
+        onSetDone={setInboxDone}
+        onClearDone={clearInboxDone}
         onPromote={addTask}
       />
 

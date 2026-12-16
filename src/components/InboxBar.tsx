@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRightCircle, Check, ChevronDown, ChevronUp, Inbox } from 'lucide-react';
+import { ArrowRightCircle, Check, ChevronDown, ChevronUp, Inbox, Trash2 } from 'lucide-react';
 import type { InboxItem } from '../hooks/useInbox';
 import type { StaffTaskInput } from '../hooks/useStaffTasks';
 import type { StaffCategory } from '../types/admin';
@@ -8,17 +8,20 @@ interface Props {
   items: InboxItem[];
   categories: StaffCategory[];
   onAdd: (text: string, from: string) => void;
-  onDone: (id: string) => void;
+  onSetDone: (id: string, done: boolean) => void;
+  onClearDone: () => void;
   onPromote: (input: StaffTaskInput) => void;
 }
 
 const DAY = 86400000;
 
-export const InboxBar = React.memo(function InboxBar({ items, categories, onAdd, onDone, onPromote }: Props) {
+export const InboxBar = React.memo(function InboxBar({ items: all, categories, onAdd, onSetDone, onClearDone, onPromote }: Props) {
   const [text, setText] = useState('');
   const [from, setFrom] = useState('');
   const [open, setOpen] = useState(false);
   const [now] = useState(() => Date.now());
+  const items = all.filter((i) => !i.done);
+  const doneCount = all.length - items.length;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,7 +41,7 @@ export const InboxBar = React.memo(function InboxBar({ items, categories, onAdd,
       dueDate: '',
       note: it.from ? `依頼: ${it.from}` : '',
     });
-    onDone(it.id);
+    onSetDone(it.id, true);
   };
 
   return (
@@ -84,9 +87,30 @@ export const InboxBar = React.memo(function InboxBar({ items, categories, onAdd,
         </form>
         {open && (
           <ul className="border-t border-slate-100 dark:border-slate-800 max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
-            {items.length === 0 && <li className="px-3 py-2 text-xs text-slate-400">空です</li>}
-            {items.map((it) => {
+            {all.length === 0 && <li className="px-3 py-2 text-xs text-slate-400">空です</li>}
+            {doneCount > 0 && (
+              <li className="flex justify-end px-3 py-1">
+                <button
+                  type="button"
+                  onClick={() => { if (window.confirm(`済みの${doneCount}件を削除しますか？`)) onClearDone(); }}
+                  className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-rose-600 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />済みを削除（{doneCount}）
+                </button>
+              </li>
+            )}
+            {all.map((it) => {
               const d = age(it);
+              if (it.done) {
+                return (
+                  <li key={it.id} className="flex items-center gap-2 px-3 py-1 text-sm">
+                    <span className="flex-1 min-w-0 truncate line-through text-slate-400" title={it.text}>{it.text}</span>
+                    <button type="button" onClick={() => onSetDone(it.id, false)} title="未完了に戻す" aria-label={`${it.text}を未完了に戻す`} className="p-1 rounded text-green-600 hover:text-slate-500 cursor-pointer shrink-0">
+                      <Check className="w-4 h-4" />
+                    </button>
+                  </li>
+                );
+              }
               return (
                 <li key={it.id} className="flex items-center gap-2 px-3 py-1 text-sm">
                   <span className="flex-1 min-w-0 truncate text-slate-900 dark:text-slate-100" title={it.text}>
@@ -111,8 +135,8 @@ export const InboxBar = React.memo(function InboxBar({ items, categories, onAdd,
                   </button>
                   <button
                     type="button"
-                    onClick={() => onDone(it.id)}
-                    title="完了（削除）"
+                    onClick={() => onSetDone(it.id, true)}
+                    title="済みにする"
                     aria-label={`${it.text}を完了`}
                     className="p-1 rounded text-slate-400 hover:text-green-600 cursor-pointer shrink-0"
                   >
