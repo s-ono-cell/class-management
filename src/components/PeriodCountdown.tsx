@@ -67,7 +67,8 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
         const barStart = k * BAR_SEC;
         const barEnd = Math.min((k + 1) * BAR_SEC, total);
         const left = Math.min(1, Math.max(0, (barEnd - elapsed) / (barEnd - barStart)));
-        const band = BANDS[Math.min(BANDS.length - 1, Math.floor((total - barEnd) / 600))];
+        // 色の切り替わりは「終了の10分前・20分前…」。バーの中央で判定する
+        const band = BANDS[Math.min(BANDS.length - 1, Math.max(0, Math.floor((total - (barStart + barEnd) / 2) / 600)))];
         return { k, left, band };
       });
 
@@ -110,15 +111,15 @@ export const PeriodCountdown = React.memo(function PeriodCountdown({
               </span>
             ))}
           </div>
-          {/* 授業開始からの経過分の目盛り（10分ごと） */}
+          {/* 色の切り替わり（終了の10分前ごと）に、授業開始からの経過分を表示。45分・50分など、授業の長さが違っても色と目盛りがそろう */}
           <div className="relative h-3 mt-0.5 text-[10px] leading-3 tabular-nums text-slate-500 dark:text-slate-400">
-            {Array.from({ length: Math.floor((total - 1) / 600) }, (_, n) => (n + 1) * 10).map((m) => (
+            {Array.from({ length: Math.floor((total - 1) / 600) }, (_, n) => total - (n + 1) * 600).map((sec) => (
               <span
-                key={m}
+                key={sec}
                 className="absolute -translate-x-1/2"
-                style={{ left: `${(m * 60 / BAR_SEC) * 10 - 1.5}px` }}
+                style={{ left: `${(sec / BAR_SEC) * 10 - 1.5}px` }}
               >
-                {m}
+                {Math.round(sec / 60)}
               </span>
             ))}
             <span className="absolute right-0 text-slate-400">分</span>

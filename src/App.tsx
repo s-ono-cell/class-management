@@ -158,6 +158,12 @@ function AuthenticatedWorkspace() {
     updateUnitPlanItem,
     removeUnitPlanItem,
     reorderUnitPlanItems,
+    viewFy,
+    setViewFy,
+    fyList,
+    nextFy,
+    currentFy: thisFy,
+    createNextYear,
   } = useWorkspaceData();
 
   const toggleSidebar = useCallback(() => {
@@ -203,6 +209,15 @@ function AuthenticatedWorkspace() {
   const handleSelectAnnounce = useCallback(() => {
     setActiveNav({ type: 'announce' });
   }, []);
+  const handleChangeFy = useCallback((fy: number) => {
+    setViewFy(fy);
+    setActiveNav({ type: 'workspace' });
+  }, [setViewFy]);
+  const handleCreateNextYear = useCallback(async () => {
+    if (!window.confirm(`${nextFy}年度を作ります。\n\n・教科、担当クラス、単元計画、時間割、時程（コマの時刻）を、最新の年度からコピーします\n・進捗の記録はコピーしません（前年度は、年度の切り替えでいつでも見られます）\n\nよろしいですか？`)) return;
+    if (await createNextYear()) setActiveNav({ type: 'workspace' });
+    else window.alert('年度を作れませんでした。もう一度お試しください。');
+  }, [createNextYear, nextFy]);
   const handleSelectArchive = useCallback(() => {
     setActiveNav({ type: 'archive' });
   }, []);
@@ -281,6 +296,7 @@ function AuthenticatedWorkspace() {
           onSelectCalendar={handleSelectCalendar}
           onSelectAnnounce={handleSelectAnnounce}
           onSelectArchive={handleSelectArchive}
+          fiscal={{ viewFy, fyList, currentFy: thisFy, nextFy, onChange: handleChangeFy, onCreateNext: handleCreateNextYear }}
           subjects={subjects}
           progressRecords={progressRecords}
           onAddSubject={addSubject}
@@ -308,6 +324,15 @@ function AuthenticatedWorkspace() {
 
         <main className="app-scroll flex-1 min-w-0 min-h-0 lg:overflow-y-auto px-3 sm:px-4 pt-2 pb-3">
           <div className="w-full space-y-3 lg:h-full lg:flex lg:flex-col">
+            {!isAdmin && viewFy !== thisFy && (
+              <div className="flex flex-wrap items-center gap-3 rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-1.5 text-sm text-amber-900 dark:text-amber-100">
+                <span className="font-semibold">{viewFy}年度を表示中</span>
+                <span className="text-xs">{viewFy < thisFy ? '（前の年度です。確認用の表示です）' : '（まだ始まっていない年度です）'}</span>
+                <button type="button" onClick={() => handleChangeFy(thisFy)} className="ml-auto rounded border border-amber-400 bg-white dark:bg-slate-900 px-2 py-0.5 text-xs hover:bg-amber-100 cursor-pointer">
+                  {thisFy}年度に戻る
+                </button>
+              </div>
+            )}
             {!isAdmin && needsInitialDataPrompt && (
               <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg border border-[#AECBFA] dark:border-blue-800 bg-[#E8F0FE]/70 dark:bg-blue-950/30">
                 <p className="text-xs text-slate-700 dark:text-slate-200">

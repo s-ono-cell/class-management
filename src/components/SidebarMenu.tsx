@@ -32,7 +32,17 @@ export type ActiveNavTarget =
   | { type: 'archive' }
   | { type: 'today' };
 
+export interface FiscalControl {
+  viewFy: number;
+  fyList: number[];
+  currentFy: number;
+  nextFy: number;
+  onChange: (fy: number) => void;
+  onCreateNext: () => void;
+}
+
 interface SidebarMenuProps {
+  fiscal?: FiscalControl;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
   isSettingsMode: boolean;
@@ -287,6 +297,7 @@ function CategoryEditRow({
 }
 
 export const SidebarMenu = React.memo(function SidebarMenu({
+  fiscal,
   isCollapsed,
   onToggleCollapse,
   isSettingsMode,
@@ -402,6 +413,35 @@ export const SidebarMenu = React.memo(function SidebarMenu({
             {!isCollapsed && <span>{isAdmin ? 'トップ（全業務）' : 'トップ'}</span>}
           </button>
         </nav>
+
+        {!isAdmin && isSettingsMode && fiscal && !isCollapsed && (
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-2">
+            <div className="px-1 space-y-1.5">
+              <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                表示する年度
+                <select
+                  value={fiscal.viewFy}
+                  onChange={(e) => fiscal.onChange(Number(e.target.value))}
+                  aria-label="表示する年度"
+                  className="flex-1 min-w-0 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1.5 py-1 text-xs font-normal"
+                >
+                  {fiscal.fyList.map((y) => (
+                    <option key={y} value={y}>{y}年度{y === fiscal.currentFy ? '（今年度）' : ''}</option>
+                  ))}
+                </select>
+              </label>
+              {!fiscal.fyList.includes(fiscal.nextFy) && (
+                <button
+                  type="button"
+                  onClick={fiscal.onCreateNext}
+                  className="w-full rounded border border-dashed border-slate-300 dark:border-slate-600 px-2 py-1 text-[11px] text-slate-600 dark:text-slate-300 hover:border-blue-500 hover:text-blue-600 cursor-pointer"
+                >
+                  ＋ {fiscal.nextFy}年度を作る
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {!isAdmin && (
         <div className="border-t border-slate-200 dark:border-slate-800 pt-2">

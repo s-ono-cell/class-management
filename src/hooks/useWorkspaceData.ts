@@ -1,5 +1,6 @@
 import { archiveEntries, ymdOf } from '../lib/archive';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LEGACY_FY, currentFy, fyOf } from '../lib/fiscal';
 import {
   Timestamp,
   collection,
@@ -98,11 +99,11 @@ export function useWorkspaceData() {
   const uid = user?.uid ?? null;
 
   const [quickLinks, setQuickLinks] = useState<OrderedQuickLink[]>([]);
-  const [timetable, setTimetable] = useState<TimetableSlot[]>([]);
-  const [bellSchedules, setBellSchedules] = useState<OrderedBellSchedule[]>(() =>
+  const [allTimetable, setTimetable] = useState<TimetableSlot[]>([]);
+  const [allBellSchedules, setBellSchedules] = useState<OrderedBellSchedule[]>(() =>
     DEFAULT_BELL_SCHEDULES.map((s, idx) => ({ ...s, order: idx }))
   );
-  const [activeScheduleId, setActiveScheduleId] = useState<string>('sched-normal');
+  const [rawActiveScheduleId, setActiveScheduleId] = useState<string>('sched-normal');
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   // 時間割・科目・進捗・単元計画の最初の読み込みが済んだか
   const [loadedParts, setLoadedParts] = useState<Record<string, boolean>>({});
@@ -110,9 +111,41 @@ export function useWorkspaceData() {
   const [seeded, setSeeded] = useState<boolean>(true);
   const [dayNotes, setDayNotes] = useState<Record<string, string>>({});
   const [todos, setTodos] = useState<OrderedTodoItem[]>([]);
-  const [subjects, setSubjects] = useState<OrderedSubjectConfig[]>([]);
-  const [progressRecords, setProgressRecords] = useState<SubjectProgressRecord[]>([]);
-  const [unitPlans, setUnitPlans] = useState<UnitPlanItem[]>([]);
+  const [allSubjects, setSubjects] = useState<OrderedSubjectConfig[]>([]);
+  const [allProgressRecords, setProgressRecords] = useState<SubjectProgressRecord[]>([]);
+  const [allUnitPlans, setUnitPlans] = useState<UnitPlanItem[]>([]);
+  // ---- 年度 ----
+  const nowFy = currentFy();
+  const [storedFy, setStoredFy] = useState<number | null>(() => {
+    try {
+      const v = Number(localStorage.getItem('infodesk_view_fy'));
+      return Number.isInteger(v) && v >= 2000 ? v : null;
+    } catch {
+      return null;
+    }
+  });
+  const existingFys = useMemo(() => {
+    const set = new Set<number>();
+    allSubjects.forEach((x) => set.add(fyOf(x.fy)));
+    allTimetable.forEach((x) => set.add(fyOf(x.fy)));
+    allBellSchedules.forEach((x) => set.add(fyOf(x.fy)));
+    return [...set].sort((a, b) => b - a);
+  }, [allSubjects, allTimetable, allBellSchedules]);
+  // 保存した年度が無ければ、今年度（データが無ければ、データのある最新の年度）
+  const viewFy = storedFy ?? (existingFys.includes(nowFy) || existingFys.length === 0 ? nowFy : existingFys[0]);
+  const setViewFy = useCallback((fy: number) => {
+    setStoredFy(fy);
+    try { localStorage.setItem('infodesk_view_fy', String(fy)); } catch { /* ignore */ }
+  }, []);
+  const fyList = useMemo(() => [...new Set([...existingFys, viewFy])].sort((a, b) => b - a), [existingFys, viewFy]);
+  const nextFy = (existingFys[0] ?? nowFy) + 1;
+  const timetable = useMemo(() => allTimetable.filter((x) => fyOf(x.fy) === viewFy), [allTimetable, viewFy]);
+  const bellSchedules = useMemo(() => allBellSchedules.filter((x) => fyOf(x.fy) === viewFy), [allBellSchedules, viewFy]);
+  const activeScheduleId = bellSchedules.some((b) => b.id === rawActiveScheduleId) ? rawActiveScheduleId : bellSchedules[0]?.id ?? rawActiveScheduleId;
+  const subjects = useMemo(() => allSubjects.filter((x) => fyOf(x.fy) === viewFy), [allSubjects, viewFy]);
+  const subjectIdsInView = useMemo(() => new Set(subjects.map((x) => x.id)), [subjects]);
+  const progressRecords = useMemo(() => allProgressRecords.filter((r) => subjectIdsInView.has(r.subjectId) || (!allSubjects.some((x) => x.id === r.subjectId) && viewFy === LEGACY_FY)), [allProgressRecords, subjectIdsInView, allSubjects, viewFy]);
+  const unitPlans = useMemo(() => allUnitPlans.filter((r) => subjectIdsInView.has(r.subjectId) || (!allSubjects.some((x) => x.id === r.subjectId) && viewFy === LEGACY_FY)), [allUnitPlans, subjectIdsInView, allSubjects, viewFy]);
   const unitPlansRef = useRef<UnitPlanItem[]>([]);
   unitPlansRef.current = unitPlans;
   const [isMigratingOrSeeding, setIsMigratingOrSeeding] = useState(false);
@@ -238,17 +271,20 @@ export function useWorkspaceData() {
     const slotsPath = `users/${uid}/timetableSlots`;
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, slotsPath), where('ownerId', '==', uid), limit(100)),
+        query(collection(db, slotsPath), where('ownerId', '==', uid), limit(600)),
         (snap) => {
           const list = snap.docs.map((d) => {
             const data = d.data({ serverTimestamps: 'estimate' });
-            return normalizeTimetableSlot({
-              id: d.id,
-              day: data.day,
-              period: data.period,
-              subject: data.subject,
-              links: Array.isArray(data.links) ? data.links : [],
-            });
+            return {
+              ...normalizeTimetableSlot({
+                id: d.id,
+                day: data.day,
+                period: data.period,
+                subject: data.subject,
+                links: Array.isArray(data.links) ? data.links : [],
+              }),
+              fy: fyOf(data.fy),
+            };
           });
           setTimetable(list);
           markLoaded('timetable');
@@ -260,7 +296,7 @@ export function useWorkspaceData() {
     const schedPath = `users/${uid}/bellSchedules`;
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, schedPath), where('ownerId', '==', uid), limit(50)),
+        query(collection(db, schedPath), where('ownerId', '==', uid), limit(200)),
         (snap) => {
           if (snap.empty) return;
           const list: OrderedBellSchedule[] = snap.docs
@@ -273,6 +309,7 @@ export function useWorkspaceData() {
               });
               return {
                 ...norm,
+                fy: fyOf(data.fy),
                 order: typeof data.order === 'number' ? data.order : 0,
               };
             })
@@ -311,7 +348,7 @@ export function useWorkspaceData() {
     const subjPath = `users/${uid}/subjects`;
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, subjPath), where('ownerId', '==', uid), limit(100)),
+        query(collection(db, subjPath), where('ownerId', '==', uid), limit(400)),
         (snap) => {
           const list: OrderedSubjectConfig[] = snap.docs
             .map((d) => {
@@ -328,6 +365,7 @@ export function useWorkspaceData() {
                     ? data.color
                     : undefined,
                 createdAt: toMillis(data.createdAt),
+                fy: fyOf(data.fy),
                 order: typeof data.order === 'number' ? data.order : 0,
               };
             })
@@ -342,7 +380,7 @@ export function useWorkspaceData() {
     const progPath = `users/${uid}/progressRecords`;
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, progPath), where('ownerId', '==', uid), limit(300)),
+        query(collection(db, progPath), where('ownerId', '==', uid), limit(4000)),
         (snap) => {
           const list: SubjectProgressRecord[] = snap.docs
             .map((d) => {
@@ -357,6 +395,7 @@ export function useWorkspaceData() {
                 status: sanitizeProgressStatus(String(data.status ?? '')),
                 note: typeof data.note === 'string' ? data.note : '',
                 nextAim: typeof data.nextAim === 'string' ? data.nextAim : '',
+                fy: fyOf(data.fy),
                 createdAt: toMillis(data.createdAt),
               };
             })
@@ -371,21 +410,24 @@ export function useWorkspaceData() {
     const planPath = `users/${uid}/unitPlans`;
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, planPath), where('ownerId', '==', uid), limit(500)),
+        query(collection(db, planPath), where('ownerId', '==', uid), limit(3000)),
         (snap) => {
           const list: UnitPlanItem[] = snap.docs
             .map((d) => {
               const data = d.data({ serverTimestamps: 'estimate' });
-              return normalizeUnitPlanItem({
-                id: d.id,
-                subjectId: data.subjectId,
-                order: data.order,
-                lessonNo: data.lessonNo,
-                unit: data.unit,
-                hours: data.hours ?? '',
-                description: data.description ?? '',
-                createdAt: toMillis(data.createdAt),
-              });
+              return {
+                ...normalizeUnitPlanItem({
+                  id: d.id,
+                  subjectId: data.subjectId,
+                  order: data.order,
+                  lessonNo: data.lessonNo,
+                  unit: data.unit,
+                  hours: data.hours ?? '',
+                  description: data.description ?? '',
+                  createdAt: toMillis(data.createdAt),
+                }),
+                fy: fyOf(data.fy),
+              };
             })
             .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
           setUnitPlans(list);
@@ -714,6 +756,7 @@ export function useWorkspaceData() {
         label: cleanLabel,
         url: sanitizeUrl(url),
         icon: sanitizeIconKey(icon),
+        fy: viewFy,
         order: maxOrder + 1,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -794,6 +837,7 @@ export function useWorkspaceData() {
         period: Math.max(0, Math.min(8, Math.round(period) || 0)),
         subject: cleanSubject,
         links: [],
+        fy: viewFy,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
@@ -917,6 +961,7 @@ export function useWorkspaceData() {
         ownerId: uid,
         name: cleanName,
         periods,
+        fy: viewFy,
         order: maxOrder + 1,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -1325,6 +1370,7 @@ export function useWorkspaceData() {
         status: sanitizeProgressStatus(status),
         note: cleanNote,
         ...(cleanAim ? { nextAim: cleanAim } : {}),
+        fy: viewFy,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
@@ -1393,11 +1439,12 @@ export function useWorkspaceData() {
         unit: cleanUnit,
         hours: sanitizeBoundedString(hours, LIMITS.HOURS_MAX),
         description: sanitizeBoundedString(description, LIMITS.DESCRIPTION_MAX),
+        fy: viewFy,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       }).catch((err) => handleFirestoreError(err, OperationType.CREATE, path));
     },
-    [uid]
+    [uid, viewFy]
   );
 
   const updateUnitPlanItem = useCallback(
@@ -1455,7 +1502,102 @@ export function useWorkspaceData() {
     [uid]
   );
 
+  /** 新年度を作る: 最新の年度の教科・クラス・単元計画・時間割・時程を、新年度へコピーする（進捗記録はコピーしない） */
+  const createNextYear = useCallback(async (): Promise<boolean> => {
+    if (!uid) return false;
+    const src = existingFys[0] ?? nowFy;
+    const dst = src + 1;
+    const srcSubjects = allSubjects.filter((x) => fyOf(x.fy) === src);
+    const srcSlots = allTimetable.filter((x) => fyOf(x.fy) === src);
+    const srcBells = allBellSchedules.filter((x) => fyOf(x.fy) === src);
+    const idMap = new Map<string, string>();
+    const bellMap = new Map<string, string>();
+    type Op = (b: ReturnType<typeof writeBatch>) => void;
+    const ops: Op[] = [];
+    const base = (c: string, id: string) => doc(db, 'users', uid, c, id);
+    for (const sb of srcSubjects) {
+      const id = crypto.randomUUID();
+      idMap.set(sb.id, id);
+      ops.push((b) => b.set(base('subjects', id), {
+        ownerId: uid,
+        name: sb.name,
+        classes: sb.classes,
+        ...(sb.icon ? { icon: sb.icon } : {}),
+        ...(sb.color ? { color: sb.color } : {}),
+        fy: dst,
+        order: sb.order,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+    }
+    for (const u of allUnitPlans) {
+      const to = idMap.get(u.subjectId);
+      if (!to) continue;
+      const id = crypto.randomUUID();
+      ops.push((b) => b.set(base('unitPlans', id), {
+        ownerId: uid,
+        subjectId: to,
+        order: u.order,
+        lessonNo: u.lessonNo,
+        unit: u.unit,
+        hours: u.hours ?? '',
+        description: u.description ?? '',
+        fy: dst,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+    }
+    for (const sl of srcSlots) {
+      const id = crypto.randomUUID();
+      ops.push((b) => b.set(base('timetableSlots', id), {
+        ownerId: uid,
+        day: sl.day,
+        period: sl.period,
+        subject: sl.subject,
+        links: sl.links,
+        fy: dst,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+    }
+    for (const bs of srcBells) {
+      const id = crypto.randomUUID();
+      bellMap.set(bs.id, id);
+      ops.push((b) => b.set(base('bellSchedules', id), {
+        ownerId: uid,
+        name: bs.name,
+        periods: bs.periods,
+        fy: dst,
+        order: bs.order,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      }));
+    }
+    const newActive = bellMap.get(activeScheduleId);
+    if (newActive) {
+      ops.push((b) => b.update(doc(db, 'users', uid, 'preferences', 'active'), { activeScheduleId: newActive, updatedAt: serverTimestamp() }));
+    }
+    try {
+      for (let i = 0; i < ops.length; i += 400) {
+        const batch = writeBatch(db);
+        ops.slice(i, i + 400).forEach((op) => op(batch));
+        await batch.commit();
+      }
+      setViewFy(dst);
+      return true;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `users/${uid}/subjects`);
+      return false;
+    }
+  }, [uid, existingFys, nowFy, allSubjects, allTimetable, allBellSchedules, allUnitPlans, activeScheduleId, setViewFy]);
+
   return {
+    viewFy,
+    setViewFy,
+    fyList,
+    nextFy,
+    currentFy: nowFy,
+    createNextYear,
     quickLinks,
     timetable,
     bellSchedules,
