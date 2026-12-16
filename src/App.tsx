@@ -56,7 +56,8 @@ function AuthenticatedWorkspace() {
   );
   const [adminCategory, setAdminCategory] = useState('ALL');
   const { tasks: staffTasks, addTask, updateTask, moveTask, setBall, removeTask } = useStaffTasks();
-  const { items: inboxItems, addItem: addInboxItem, removeItem: removeInboxItem } = useInbox();
+  const { items: inboxAll, addItem: addInboxItem, removeItem: removeInboxItem, setDone: setInboxDone, clearDone: clearInboxDone } = useInbox();
+  const inboxItems = useMemo(() => inboxAll.filter((i) => !i.done), [inboxAll]);
   const desk = useStaffDesk();
   const todayCards = useTodayCards();
   const userState = useUserState();
@@ -463,8 +464,9 @@ function AuthenticatedWorkspace() {
                 bellSchedules={bellSchedules}
                 activeScheduleId={activeScheduleId}
                 staffTasks={staffTasks}
-                inboxItems={inboxItems}
-                onDoneInbox={removeInboxItem}
+                inboxItems={inboxAll}
+                onSetInboxDone={setInboxDone}
+                onClearInboxDone={clearInboxDone}
                 subjects={subjects}
                 unitPlans={unitPlans}
                 progressRecords={progressRecords}
