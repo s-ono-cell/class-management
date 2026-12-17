@@ -117,13 +117,6 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
     [cal.events, range]
   );
 
-  const weekday = WEEKDAY_BY_JS[now.getDay()];
-  const bell = bellSchedules.find((b) => b.id === activeScheduleId) ?? bellSchedules[0];
-  const lessons = useMemo(
-    () => (weekday ? timetable.filter((s) => s.day === weekday).sort((a, b) => a.period - b.period) : []),
-    [timetable, weekday]
-  );
-
   const dueTasks = useMemo(() => {
     const limit = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3));
     return staffTasks
@@ -159,12 +152,7 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
   const dateNum = `${now.getMonth() + 1}月${now.getDate()}日`;
   const dow = `${'日月火水木金土'[now.getDay()]}曜日`;
 
-  // 授業と予定を、1本の時間の流れにまとめる
-  const toMin = (hm?: string) => {
-    const m = /^(\d{1,2}):(\d{2})/.exec(hm ?? '');
-    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-  };
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+  // 今日の流れ: Googleカレンダーの予定だけを並べる（時間割の変更もカレンダーが正確なため）
   const timeline: TLItem[] = [];
   for (const e of todaysEvents) {
     if (e.allDay) {
@@ -172,22 +160,6 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
     } else {
       timeline.push({ key: 'e' + e.id, sort: e.start.getHours() * 60 + e.start.getMinutes(), time: hhmm(e.start), title: e.title, sub: `〜${hhmm(e.end)}`, past: e.end <= now, kind: 'event' });
     }
-  }
-  for (const sl of lessons) {
-    const t = bell?.periods.find((q) => q.period === sl.period);
-    const st = toMin(t?.start);
-    const en = toMin(t?.end);
-    timeline.push({
-      key: 'l' + sl.id,
-      sort: st ?? 480 + sl.period * 60,
-      time: t?.start ?? '',
-      title: sl.subject,
-      sub: periodLabel(sl.period),
-      past: en != null && en <= nowMin,
-      links: sl.links,
-      onClick: () => onOpenSubjectByName(sl.subject),
-      kind: 'lesson',
-    });
   }
   timeline.sort((a, b) => a.sort - b.sort);
   const nextKey = timeline.find((x) => x.kind !== 'allday' && !x.past)?.key;
@@ -278,10 +250,10 @@ export function TodayPage({ isSettingsMode, timetable, bellSchedules, activeSche
       <H tone="blue" icon={Route}>今日の流れ</H>
       {!cal.connected && timeline.length === 0 ? (
         <button type="button" onClick={onOpenCalendar} className="text-base text-blue-700 dark:text-blue-300 hover:underline cursor-pointer">
-          カレンダーに接続すると、予定もここに並びます
+          カレンダーに接続すると、今日の予定がここに並びます
         </button>
       ) : timeline.length === 0 ? (
-        <Muted>授業・予定はありません</Muted>
+        <Muted>今日の予定はありません</Muted>
       ) : (
         <ol>
           {timeline.map((x) => {
